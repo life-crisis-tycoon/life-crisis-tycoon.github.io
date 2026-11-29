@@ -400,7 +400,13 @@ sty('schoolrun toddler tablet homework sugar', { walk: 'WalkQuick' });
 const styleFor = (prob) => { const st = Object.assign({ angry: 'IdleAngry' }, PSTYLE[prob] || {}); delete st.walk; return st; }; // everyone walks normally: the symptom shows only when they stop (waiting, sitting), plus the emoji bubble
 const EXTRA_VIS = ['v16', 'v08', 'v15', 'v22', 'sp_health', 'sp_safety', 'sp_mystery', 'sp_influencer', 'sp_trainer']; // inspector + the "crew"
 function visPerson(key, fb) { if (CHAR.A.full[key]) { const a = person({ vm: key, tall: VIS[key].h / 1.75 }, 'visitor'); if (a.userData.p.glb) return a; } loadFull(key); return person(fb); }
-function preloadVisitors(c) { if (CHAR.status !== 'ready' || !CHAR.man || !CHAR.man.visitors) return; for (const k of Object.keys(visPool(c))) loadFull(k); for (const k of EXTRA_VIS.concat(['v25', 'v26', 'v27', 'v28'])) loadFull(k); }
+// furniture first: the kits of the rooms in the save start downloading before anything else (nearest the camera first), visitors wait for them (at most 6 s)
+let KITS_READY = Promise.resolve();
+function prefetchKits() { if (!PROPS_ON || !S || !S.rooms) return; const seen = new Set(), tx = view.tx, tz = view.tz;
+  const ks = S.rooms.slice().sort((a, b) => Math.hypot(a.x - tx, a.z - tz) - Math.hypot(b.x - tx, b.z - tz)).map((r) => ROOM_STYLE[r.type] && ROOM_STYLE[r.type].model).filter((k) => k && !seen.has(k) && seen.add(k));
+  KITS_READY = Promise.race([Promise.allSettled(ks.map((k) => propModel(k))), new Promise((r) => setTimeout(r, 6000))]); }
+function preloadVisitors(c) { KITS_READY.then(() => preloadVisitorsNow(c)); }
+function preloadVisitorsNow(c) { if (CHAR.status !== 'ready' || !CHAR.man || !CHAR.man.visitors) return; for (const k of Object.keys(visPool(c))) loadFull(k); for (const k of EXTRA_VIS.concat(['v25', 'v26', 'v27', 'v28'])) loadFull(k); }
 function visitorPose(v) {
   const p = v.av.userData.p, sp = v.state === 'wait' ? v.spot : v.state === 'treat' ? v.rspot : v.state === 'loo' || v.state === 'cafe' || v.state === 'amen' ? v.lspot : v.state === 'shopping' ? v.sspot : null;
   poseStand(p); if (sp && sp.sit) poseSit(p, sp.lie); if (['queue', 'wait', 'shopping'].includes(v.state)) posePhone(p);
@@ -597,8 +603,8 @@ function markObstacles(blk) {
   for (const d of S.decor || []) if (!(DECOR[d.k] && DECOR[d.k].flat)) box(d.x, d.z, d.k === 'sofa' ? 2.2 : DECOR[d.k] && DECOR[d.k].len ? DECOR[d.k].len : 0.7, d.k === 'sofa' ? 0.9 : DECOR[d.k] && DECOR[d.k].len ? 0.55 : 0.7, d.r || 0); // a doormat is walked on
 }
 function makeGrid(rooms) {
-  const blk = new Uint8Array(GW * GH);
-  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const p = cc(i, j); blk[j * GW + i] = baseWalk(p.x, p.z) ? 0 : 1; }
+  if (!BASE_BLK || BASE_BLK.S !== S) { const b0 = new Uint8Array(GW * GH); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const p = cc(i, j); b0[j * GW + i] = baseWalk(p.x, p.z) ? 0 : 1; } BASE_BLK = { b: b0, S }; }
+  const blk = BASE_BLK.b.slice(); // the plot's walkable floor is measured once (lots and city reset it in buildShell), rooms and obstacles go on a copy
   for (const r of rooms) markRoom(r, blk);
   markObstacles(blk);
   if (blk !== undefined && rooms === (S && S.rooms)) { const rid = new Int16Array(GW * GH), doors = [null];
@@ -607,7 +613,8 @@ function makeGrid(rooms) {
     gridRid = rid; gridDoors = doors; }
   return blk;
 }
-function rebuildGrid() { gridBlk = makeGrid(S.rooms); }
+let BASE_BLK = null, GRID_HOLD = false; // GRID_HOLD: a game loading all its rooms rebuilds the walk grid once at the end, not after each room
+function rebuildGrid() { if (GRID_HOLD) return; gridBlk = makeGrid(S.rooms); }
 // furniture footprints become obstacles for the walk grid (people go around sofas, desks, poufs, beds…): every mesh between knee and chest height
 // built-in-code pieces are measured once, before batching merges them into one big mesh; the 3D-model pieces (swap groups, never batched) every time one loads; rugs are walked on
 function roomObs(room) { const g = room.g; g.updateMatrixWorld(true); const skip = new Set([...(room.wallG || []), room.door && room.door.g]), bx = new THREE.Box3(), first = !room.obs0, st = [], sw = [];
@@ -850,11 +857,16 @@ function buildWorld() {
 // ?props=0 turns them off. Models live in models/props/<name>.js (base64 GLB, 2–12k triangles, WebP textures).
 const PROPS_ON = new URLSearchParams(location.search).get('props') !== '0';
 const PROP_CACHE = {};
+// models ship as binary GLB under models/glb/ (no base64 text to decode, a quarter lighter); the old base64 .js module is the fallback
+async function modelBin(path) {
+  try { const r = await fetch('models/glb/' + path + '.glb'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+  const b64 = (await import('./models/' + path + '.js')).default, n = atob(b64), u = new Uint8Array(n.length); for (let i = 0; i < n.length; i++) u[i] = n.charCodeAt(i); return u;
+}
 function propModel(name) {
   if (/^pt_/.test(name)) return PROP_CACHE[name] || (PROP_CACHE[name] = Promise.resolve(procTree(name.slice(3)))); // procedural trees (no file)
   return PROP_CACHE[name] || (PROP_CACHE[name] = (async () => {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const b64 = (await import('./models/props/' + (LOOK_DAY && DAY.kits[name] || name) + '.js')).default; const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const fn = LOOK_DAY && DAY.kits[name] || name, bin = await modelBin('props/' + fn);
     const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); // the Meshy props are meshopt-compressed
     const gl = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(bin.buffer, '', res, rej)); slimTextures(gl.scene);
     if (/^plant_/.test(name)) gl.scene.traverse((m) => { // potted plants: crisper leaves (faceted shading, more contrast between the soft vertex-colour shades, shadows between leaves)
@@ -984,6 +996,7 @@ const SAND = () => GC.sand || (GC.sand = canvasTex(512, 512, (c, W) => { const t
     c.fillStyle = 'rgba(255,255,255,0.10)'; c.fillRect(i * t + 2, j * t + 2, t - 4, 3); c.fillStyle = 'rgba(120,100,70,0.08)'; c.fillRect(i * t + 2, j * t + t - 5, t - 4, 3); } }));
 function sandMat(w, d) { const k = 'sand|' + w.toFixed(2) + 'x' + d.toFixed(2); if (!MC[k]) { const tx = SAND().clone(); tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(w / 2.4, d / 2.4); tx.anisotropy = 4; tx.needsUpdate = true; MC[k] = new THREE.MeshStandardMaterial({ color: '#FFFFFF', map: tx, roughness: 0.78 }); } return MC[k]; }
 function buildShell(c) {
+  BASE_BLK = null;
   if (world.shellG) scene.remove(world.shellG); const g = new THREE.Group(); scene.add(g); world.shellG = g; world.cutWalls = [];
   const own = ownedLots(c), P = plotOf(c), rs = P.main.concat(P.lots.filter((_, i) => own[i]));
   for (const r of rs) { put(rbox(r[1] - r[0] + 0.3, 0.62, r[3] - r[2] + 0.3, '#E9E1D3', 0.06), (r[0] + r[1]) / 2, -0.25, (r[2] + r[3]) / 2, g); floorPlane(r[0], r[1], r[2], r[3], sandMat(r[1] - r[0], r[3] - r[2]), 0.08, g); }
@@ -5940,7 +5953,7 @@ function startGame() {
     const P = { A: [-3.5, -3.5, Math.PI / 2], B: [3.5, -3.5, 0], C: [-3.5, 3.5, Math.PI / 2], E: [9.75, -3.5, 0], F: [9.75, 3.5, Math.PI] }, old = S.rooms; S.rooms = [];
     for (const k in old) if (old[k] && P[k]) S.rooms.push({ id: S.nextId++, type: old[k], size: 'm', x: P[k][0], z: P[k][1], a: P[k][2] });
   }
-  S.city = S.city || 'london'; preloadVisitors(S.city); TV.city = t('city.' + S.city); TV.transit = t('tr.' + S.city); const C = CITIES[S.city]; setRent(); GOALS = mkGoals(S.mode === 'career' ? C.goals : CITIES.london.goals); buildCityDecor(S.city);
+  S.city = S.city || 'london'; prefetchKits(); setTimeout(() => preloadVisitors(S.city), 0); TV.city = t('city.' + S.city); TV.transit = t('tr.' + S.city); const C = CITIES[S.city]; setRent(); GOALS = mkGoals(S.mode === 'career' ? C.goals : CITIES.london.goals); buildCityDecor(S.city);
   resetRuntime(); buildAnnexLot(); rebuildGrid();
   if (!S.mod2) { S.mod2 = 1; for (const r of S.rooms) { if (Math.abs(((r.x - 0.5) % 1)) < 1e-6 && Math.abs(((r.z - 0.5) % 1)) < 1e-6) continue; // old saves: move rooms onto the 2 m lattice
     let done = false; for (const dx of [0.5, -0.5, 0]) { for (const dz of [0.5, -0.5, 0]) { const tr = { ...r, x: snapC(r.x + dx), z: snapC(r.z + dz), edit: r }; if (placeValid(tr)) { r.x = tr.x; r.z = tr.z; done = true; break; } } if (done) break; } } }
@@ -5951,7 +5964,7 @@ function startGame() {
   { const nn = (S.decor || []).filter((d) => d.k === 'neon'); if (nn.length) { S.decor = S.decor.filter((d) => d.k !== 'neon'); S.cash += nn.length * Math.round(DECOR.neon.cost / 2); } } // the 'just breathe' neon is gone from the game: half its price back
   { const n = (S.decor || []).filter((d) => d.k === 'massage').length; if (n) { S.decor = S.decor.filter((d) => d.k !== 'massage'); const pr = profile(); pr.kudos = (pr.kudos || 0) + 15 * n; try { localStorage.setItem('ahq_profile', JSON.stringify(pr)); } catch (e) {} // massage chairs are out of the game: their kudos come back
     setTimeout(() => toast('💆 ' + t('dc.massageGone', { n: 15 * n }), 4500), 2600); } }
-  for (const r of S.rooms) buildRoom(r);
+  GRID_HOLD = true; try { for (const r of S.rooms) buildRoom(r); } finally { GRID_HOLD = false; } rebuildGrid();
   for (const m of INC_MESH.values()) scene.remove(m); INC_MESH.clear();
   { const n = (S.decor || []).filter((d) => d.k === 'sofa').length; if (n) { S.decor = S.decor.filter((d) => d.k !== 'sofa'); S.cash += 500 * n; setTimeout(() => toast('🛋️ ' + t('dc.sofaGone', { m: money(500 * n) }), 4000), 1500); } } // sofas are out of the game for now: refunded
   for (const k in world.decor) { scene.remove(world.decor[k]); delete world.decor[k]; } for (const d of S.decor || []) buildDecor(d);
@@ -6378,7 +6391,7 @@ function staffCover(dt) {
   }
 }
 
-const MODELS_URL = (() => { const q = new URLSearchParams(location.search).get('models'); return q && !/:\/\//.test(q) ? q : 'models/manifest.json'; })();
+const MODELS_URL = (() => { const q = new URLSearchParams(location.search).get('models'); return q && !/:\/\//.test(q) ? q : 'models/glb/manifest.json'; })();
 function swapStaffAvatar(rs) {
   const old = rs.av, av = staffPerson(rs.data); if (!av.userData.p.glb) return;
   av.position.copy(old.position); av.rotation.copy(old.rotation); scene.remove(old); scene.add(av); rs.av = av; delete portraits['s' + rs.data.id];
@@ -6392,7 +6405,7 @@ loadCharacters(MODELS_URL).then((ok) => { if (ok) { if (S) preloadVisitors(S.cit
 let scMixer = null;
 async function loadGLB64(name) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const b64 = (await import('./models/showcase/' + name + '.js')).default; const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const bin = await modelBin('showcase/' + name);
   return new Promise((res, rej) => new GLTFLoader().parse(bin.buffer, '', res, rej));
 }
 async function startShowcase() {
