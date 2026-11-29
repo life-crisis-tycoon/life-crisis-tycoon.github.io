@@ -6430,7 +6430,7 @@ function staffCover(dt) {
   }
 }
 
-const MODELS_URL = (() => { const q = new URLSearchParams(location.search).get('models'); return q && !/:\/\//.test(q) ? q : 'models/glb_lite/manifest.json'; })();
+const MODELS_URL = (() => { const q = new URLSearchParams(location.search).get('models'); return q && !/:\/\//.test(q) ? q : 'models/glb/manifest.json'; })();
 function swapStaffAvatar(rs) {
   const old = rs.av, av = staffPerson(rs.data); if (!av.userData.p.glb) return;
   av.position.copy(old.position); av.rotation.copy(old.rotation); scene.remove(old); scene.add(av); rs.av = av; delete portraits['s' + rs.data.id];
