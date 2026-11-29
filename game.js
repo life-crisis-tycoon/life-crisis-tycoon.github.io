@@ -603,7 +603,7 @@ function markObstacles(blk) {
   for (const d of S.decor || []) if (!(DECOR[d.k] && DECOR[d.k].flat)) box(d.x, d.z, d.k === 'sofa' ? 2.2 : DECOR[d.k] && DECOR[d.k].len ? DECOR[d.k].len : 0.7, d.k === 'sofa' ? 0.9 : DECOR[d.k] && DECOR[d.k].len ? 0.55 : 0.7, d.r || 0); // a doormat is walked on
 }
 function makeGrid(rooms) {
-  if (!BASE_BLK || BASE_BLK.S !== S) { const b0 = new Uint8Array(GW * GH); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const p = cc(i, j); b0[j * GW + i] = baseWalk(p.x, p.z) ? 0 : 1; } BASE_BLK = { b: b0, S }; }
+  const bk = (S && S.city) + '|' + ownedLots().join(','); if (!BASE_BLK || BASE_BLK.S !== S || BASE_BLK.k !== bk) { const b0 = new Uint8Array(GW * GH); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const p = cc(i, j); b0[j * GW + i] = baseWalk(p.x, p.z) ? 0 : 1; } BASE_BLK = { b: b0, S, k: bk }; } // re-measured whenever the city or the owned lots change
   const blk = BASE_BLK.b.slice(); // the plot's walkable floor is measured once (lots and city reset it in buildShell), rooms and obstacles go on a copy
   for (const r of rooms) markRoom(r, blk);
   markObstacles(blk);
