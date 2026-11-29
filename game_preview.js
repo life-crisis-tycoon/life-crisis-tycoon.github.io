@@ -193,6 +193,7 @@ renderer.debug.onShaderError = (gl, prog, vs, fs) => { try { const log = [gl.get
   let el = document.getElementById('shaderErr'); if (!el) { el = document.createElement('div'); el.id = 'shaderErr'; el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:96px;z-index:99999;background:#fff3f0;color:#8a1f11;font:12px/1.3 monospace;padding:8px;border-radius:8px;max-height:30vh;overflow:auto;box-shadow:0 2px 8px rgba(0,0,0,.2)'; el.onclick = () => el.remove(); document.body.appendChild(el); }
   el.textContent = 'Erreur graphique (capture d\'écran pour le support, touche pour fermer) : ' + window.__shaderErr.join(' || '); } catch (e) {} }; // preview: soft, blurred shadows (variance maps)
 /* daylight look (preview, ?look=day): soft daylight, neutral tone mapping, colour carried by the materials; one place for its values */
+const QS_ = new URLSearchParams(location.search), GLASS_BASIC = QS_.get('glass') === 'basic', FRONT_DOOR = QS_.get('front') === 'door'; // preview tests: cheaper glass / glass door only
 const LOOK_DAY = !/[?&]look=classic\b/.test(location.search); // daylight look is the default; ?look=classic shows the previous one
 const DAY = { dress: { social: { rug: '#F4B9C3', shelf: 1, art: ['#F2B66D', '#E98C7A'] }, lab: { shelf: 1, art: ['#8FC1D9', '#A9C3A6'] }, nap: { art: ['#C9B3E6', '#F6D27A'] }, garage: { shelf: 1, art: ['#F2B66D', '#91B4A0'] } }, glassUp: 0.55, exposure: 1.0, hemi: ['#FFF8F2', '#D8C9BE', 1.15], sun: ['#FFF5E9', 2.35], fill: ['#F4F0FF', 0.45], env: 0.3, ext: '#F3E5E0', corridor: [237, 221, 216], grout: '#D9C7C2', frame: '#ABA8A5',
   rooms: { social: { wall: '#ECA4B1', floor: '#F0C8CE' }, lab: { wall: '#B5C8AD', floor: '#E6E6DF' }, nap: { wall: '#CBB5DF', floor: '#E5D9EE' }, garage: { wall: '#E9C795', floor: '#E5C5A4' }, budget: { wall: '#A9CDB2', floor: '#DCE6DA' }, therapy: { wall: '#E9B89E', floor: '#EFD9CB' },
@@ -1423,7 +1424,7 @@ function wallSegV2(x0, z0, x1, z1, S, parent) {
   if (LOOK_DAY) { // daylight look: thin square walls in the room colour, one light façade colour outside, a slim cap and a soft warm-white strip; the entrance side is a glass front
     const paint = parent.userData.wall || S.wall;
     if (parent.userData.door) {
-      const g = GC.glassM || (GC.glassM = new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0, depthWrite: false }));
+      const g = GC.glassM || (GC.glassM = GLASS_BASIC ? new THREE.MeshBasicMaterial({ color: '#F3F7F9', transparent: true, opacity: 0.12, depthWrite: false }) : new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0, depthWrite: false }));
       const hg = h + DAY.glassUp, pane = new THREE.Mesh(new THREE.BoxGeometry(alongX ? len : 0.02, hg, alongX ? 0.02 : len), g); pane.position.set(cx, hg / 2 + 0.1, cz); pane.renderOrder = 2; parent.add(pane);
       const fr = DAY.frame; run(-0.02, 0.02, 0.03, 0.115, fr, 0.008, { m: 0.6, r: 0.35 }); run(-0.02, 0.02, 0.035, hg + 0.085, fr, 0.008, { m: 0.6, r: 0.35 });
       for (const e of [-1, 1]) put(rbox(alongX ? 0.03 : 0.035, hg, alongX ? 0.035 : 0.03, fr, 0.008, { m: 0.6, r: 0.35 }), alongX ? cx + e * (len / 2 - 0.015) : cx, hg / 2 + 0.1, alongX ? cz : cz + e * (len / 2 - 0.015), parent);
@@ -1541,7 +1542,7 @@ function buildRoom(r) {
   const near = (a, b) => Math.abs(a - b) < 0.05;
   const outer = (x, z, nz) => !inFloor(x, z) && !(nz > 0 && z > 6.5), mx = (q.x0 + q.x1) / 2, mz = (q.z0 + q.z1) / 2;
   const ca0 = Math.cos(r.a), sa0 = Math.sin(r.a), loc = (nx, nz) => Math.round(nx * ca0 - nz * sa0) + ',' + Math.round(nx * sa0 + nz * ca0); // world side -> room-local side
-  const doorSide = (sg, d) => { sg.userData.door = !!d; return sg; };
+  const doorSide = (sg, d) => { sg.userData.door = !!d && !FRONT_DOOR; return sg; };
   const wallG = [], V2 = !!(RS && RS.v2); const side = (nx, nz, ow) => { const sg = new THREE.Group(); g.add(sg); sg.userData.n = [nx, nz]; sg.userData.outer = !!ow; sg.userData.q = q; if (RS && RS.wallSide) sg.userData.wall = RS.wallSide[loc(nx, nz)]; sg.userData.p = [nx ? (nx < 0 ? q.x0 : q.x1) : mx, nz ? (nz < 0 ? q.z0 : q.z1) : mz]; wallG.push(sg); return sg; };
   { const o = outer(mx, q.z0 - 0.3, -1); if (!o || V2) wallWithGap(q.x0, q.z0, q.x1, q.z0, near(dp.z, q.z0) ? dp.x : 0, doorSide(side(0, -1, o), near(dp.z, q.z0)), RS); }
   { const o = outer(mx, q.z1 + 0.3, 1); if (!o || V2) wallWithGap(q.x0, q.z1, q.x1, q.z1, near(dp.z, q.z1) ? dp.x : 0, doorSide(side(0, 1, o), near(dp.z, q.z1)), RS); }
@@ -1612,7 +1613,7 @@ function dayDress(room) {
 }
 function buildDayDoor(r, g, RS, H0, dp) {
   const H = H0 + DAY.glassUp, fr = DAY.frame, fo = { m: 0.6, r: 0.35 }, W = DOOR_W + 0.1;
-  const gm = GC.glassM || (GC.glassM = new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false }));
+  const gm = GC.glassM || (GC.glassM = GLASS_BASIC ? new THREE.MeshBasicMaterial({ color: '#F3F7F9', transparent: true, opacity: 0.12, depthWrite: false }) : new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false }));
   for (const sx of [-1, 1]) put(rbox(0.03, H, 0.04, fr, 0.008, fo), sx * W / 2, H / 2 + 0.1, 0, g);
   const head = put(rbox(W, 0.03, 0.04, fr, 0.008, fo), 0, DOOR_H + 0.1, 0, g);
   const top = new THREE.Mesh(new THREE.BoxGeometry(W, H - DOOR_H, 0.02), gm); top.position.y = DOOR_H + 0.1 + (H - DOOR_H) / 2; top.renderOrder = 2; g.add(top);
