@@ -866,11 +866,16 @@ function buildWorld() {
 // ?props=0 turns them off. Models live in models/props/<name>.js (base64 GLB, 2–12k triangles, WebP textures).
 const PROPS_ON = new URLSearchParams(location.search).get('props') !== '0';
 const PROP_CACHE = {};
+// models ship as binary GLB under models/glb/ (no base64 text to decode, a quarter lighter); the old base64 .js module is the fallback
+async function modelBin(path) {
+  try { const r = await fetch('models/glb/' + path + '.glb'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
+  const b64 = (await import('./models/' + path + '.js')).default, n = atob(b64), u = new Uint8Array(n.length); for (let i = 0; i < n.length; i++) u[i] = n.charCodeAt(i); return u;
+}
 function propModel(name) {
   if (/^pt_/.test(name)) return PROP_CACHE[name] || (PROP_CACHE[name] = Promise.resolve(procTree(name.slice(3)))); // procedural trees (no file)
   return PROP_CACHE[name] || (PROP_CACHE[name] = (async () => {
     const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-    const b64 = (await import('./models/props/' + (LOOK_DAY && DAY.kits[name] || name) + '.js')).default; const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const fn = LOOK_DAY && DAY.kits[name] || name, bin = await modelBin('props/' + fn);
     const { MeshoptDecoder } = await import('three/addons/libs/meshopt_decoder.module.js'); // the Meshy props are meshopt-compressed
     const gl = await new Promise((res, rej) => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parse(bin.buffer, '', res, rej)); slimTextures(gl.scene);
     if (/^plant_/.test(name)) gl.scene.traverse((m) => { // potted plants: crisper leaves (faceted shading, more contrast between the soft vertex-colour shades, shadows between leaves)
@@ -6417,7 +6422,7 @@ function staffCover(dt) {
   }
 }
 
-const MODELS_URL = (() => { const q = new URLSearchParams(location.search).get('models'); return q && !/:\/\//.test(q) ? q : 'models/manifest.json'; })();
+const MODELS_URL = (() => { const q = new URLSearchParams(location.search).get('models'); return q && !/:\/\//.test(q) ? q : 'models/glb/manifest.json'; })();
 function swapStaffAvatar(rs) {
   const old = rs.av, av = staffPerson(rs.data); if (!av.userData.p.glb) return;
   av.position.copy(old.position); av.rotation.copy(old.rotation); scene.remove(old); scene.add(av); rs.av = av; delete portraits['s' + rs.data.id];
@@ -6431,7 +6436,7 @@ loadCharacters(MODELS_URL).then((ok) => { if (ok) { if (S) preloadVisitors(S.cit
 let scMixer = null;
 async function loadGLB64(name) {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const b64 = (await import('./models/showcase/' + name + '.js')).default; const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const bin = await modelBin('showcase/' + name);
   return new Promise((res, rej) => new GLTFLoader().parse(bin.buffer, '', res, rej));
 }
 async function startShowcase() {
