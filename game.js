@@ -196,8 +196,16 @@ renderer.debug.onShaderError = (gl, prog, vs, fs) => { try { const log = [gl.get
 /* daylight look (preview, ?look=day): soft daylight, neutral tone mapping, colour carried by the materials; one place for its values */
 const QS_ = new URLSearchParams(location.search), GLASS_BASIC = QS_.get('glass') === 'basic', FRONT_DOOR = QS_.get('front') !== 'glass'; // entrance: solid walls in the room colour + glass door (lighter on phones); ?front=glass shows the full glass front // preview tests: cheaper glass / glass door only
 const LOOK_DAY = !/[?&]look=classic\b/.test(location.search); // daylight look is the default; ?look=classic shows the previous one
-const DAY = { dress: { social: { rug: '#F4B9C3', shelf: 1, art: ['#F2B66D', '#E98C7A'] }, lab: { shelf: 1, art: ['#8FC1D9', '#A9C3A6'] }, nap: { art: ['#C9B3E6', '#F6D27A'] }, garage: { shelf: 1, art: ['#F2B66D', '#91B4A0'] } }, glassUp: 0.55, exposure: 1.0, hemi: ['#FFF8F2', '#D8C9BE', 1.15], sun: ['#FFF5E9', 2.35], fill: ['#F4F0FF', 0.45], env: 0.3, ext: '#F3E5E0', corridor: [237, 221, 216], grout: '#D9C7C2', frame: '#ABA8A5',
-  rooms: { social: { wall: '#ECA4B1', floor: '#F0C8CE' }, lab: { wall: '#B5C8AD', floor: '#E6E6DF' }, nap: { wall: '#CBB5DF', floor: '#E5D9EE' }, garage: { wall: '#E9C795', floor: '#E5C5A4' }, budget: { wall: '#A9CDB2', floor: '#DCE6DA' }, therapy: { wall: '#E9B89E', floor: '#EFD9CB' },
+const DAY = { dress: { social: { rug: '#F4B9C3', shelf: 1, art: ['#F2B66D', '#E98C7A'] }, lab: { shelf: 1, art: ['#8FC1D9', '#A9C3A6'] }, nap: { art: ['#C9B3E6', '#F6D27A'] }, garage: { shelf: 1, art: ['#F2B66D', '#91B4A0'] },
+    // the everyday rooms get the same finish: two framed prints in colours that sit with their walls, a planted wall shelf where it fits, plants in free corners
+    budget: { shelf: 1, art: ['#F2B66D', '#E98C7A'] }, therapy: { shelf: 1, art: ['#A9C3A6', '#F6D27A'] }, pharmacy: { art: ['#F4B9C3', '#F6D27A'] }, detox: { shelf: 1, art: ['#E98C7A', '#8FC1D9'] },
+    cafe: { art: ['#91B4A0', '#F2B66D'] }, toilet: { art: ['#F4B9C3', '#8FC1D9'] }, parent: { art: ['#F6D27A', '#E98C7A'] }, career: { shelf: 1, art: ['#F2B66D', '#8FC1D9'] }, staffroom: { shelf: 1, art: ['#E98C7A', '#A9C3A6'] },
+    yoga: { art: ['#B48CE8', '#F2B66D'] }, wedding: { art: ['#E3B341', '#E98C7A'] }, glowup: { shelf: 1, art: ['#E7B04A', '#F4B9C3'] }, moving: { art: ['#2F7F78', '#E3B341'] }, shop: { shelf: 1, art: ['#E0664A', '#F6C9A8'] },
+    roda: { art: ['#F2C94C', '#4E9A5B'] }, lucha: { art: ['#F2B33D', '#1FA39A'] }, ahwa: { art: ['#C9873A', '#2E8C86'] }, jjim: { art: ['#F2B33D', '#E98C7A'] } }, glassUp: 0.55, exposure: 1.0, hemi: ['#FFF8F2', '#D8C9BE', 1.15], sun: ['#FFF5E9', 2.35], fill: ['#F4F0FF', 0.45], env: 0.3, ext: '#F3E5E0', corridor: [237, 221, 216], grout: '#D9C7C2', frame: '#ABA8A5',
+  rooms: { // signature rooms: their own colours, softened to sit with the daylight palette (identity kept: saffron wedding, magenta lucha, Copacabana green…)
+    wedding: { wall: '#F2C27A', inBase: '#E0A65A', floor: '#EFE3D0' }, glowup: { wall: '#F2BCC1', inBase: '#E3A0A8' }, moving: { wall: '#EDDDBA', inBase: '#D6BE8E' }, shop: { wall: '#F3BCA3', inBase: '#E3A086' },
+    roda: { wall: '#A9CF86', inBase: '#F2D06B' }, lucha: { wall: '#E68AAB', inBase: '#5DB8AE', floor: '#57525E' }, ahwa: { wall: '#EBCB9C', inBase: '#5FA9A3' }, jjim: { wall: '#DDAE7E', inBase: '#B98552' },
+    social: { wall: '#ECA4B1', floor: '#F0C8CE' }, lab: { wall: '#B5C8AD', floor: '#E6E6DF' }, nap: { wall: '#CBB5DF', floor: '#E5D9EE' }, garage: { wall: '#E9C795', floor: '#E5C5A4' }, budget: { wall: '#A9CDB2', floor: '#DCE6DA' }, therapy: { wall: '#E9B89E', floor: '#EFD9CB' },
     pharmacy: { wall: '#A9D1C8', floor: '#E3E8E3' }, detox: { wall: '#C5D3A2', floor: '#E7E9D8' }, cafe: { wall: '#EBB89A', floor: '#EFE2D6' }, toilet: { wall: '#B3CBE0', floor: '#E3E8EE' }, parent: { wall: '#AFC8E2', floor: '#EBD3AE' }, career: { wall: '#B5BCE0', floor: '#E4E2EC' } }, kits: { social_kit: 'social_kit_n', lab_kit: 'lab_kit_n', nap_kit: 'nap_kit_n', garage_kit: 'garage_kit_n' } };
 const BASE_EXPO = LOOK_DAY ? DAY.exposure : 0.92;
 renderer.toneMapping = LOOK_DAY ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = BASE_EXPO;
@@ -869,7 +877,7 @@ const PROPS_ON = new URLSearchParams(location.search).get('props') !== '0';
 const PROP_CACHE = {};
 // models ship as binary GLB under models/glb/ (no base64 text to decode, a quarter lighter); the old base64 .js module is the fallback
 const PROPS_PX = !/[?&]px=0\b/.test(location.search); // objects use the rebuilt texture layouts (?px=0: the originals)
-const PX_REV = '2'; // bump when files in models/glb_px change, so browsers don't keep the old copy
+const PX_REV = '3'; // bump when files in models/glb_px change, so browsers don't keep the old copy
 async function modelBin(path) {
   if (PROPS_PX && path.startsWith('props/')) try { const mv = new URLSearchParams(location.search).get('mv'); const r = await fetch('models/glb_px/' + path + '.glb' + '?v=' + (mv || PX_REV)); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {} // objects with rebuilt texture layouts
   try { const r = await fetch('models/glb/' + path + '.glb'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
@@ -1164,7 +1172,7 @@ Object.assign(ROOM_STYLE.ahwa, { model: 'ahwa_kit', kit: true, wall: '#E2B77E', 
 Object.assign(ROOM_STYLE.jjim, { model: 'jjim_kit', kit: true, wall: '#C98A4E', inBase: '#9C6436', door: '#9A6234', panel: '#9A6234', pop: '#F2B33D', wood: ['#E9B949', '#E0AE3F'], floor: '#E9B949' }); // warm wood walls, the heated yellow ondol floor
 Object.assign(ROOM_STYLE.yoga, { model: 'yoga_kit', kit: true, wall: '#F1E2C4', inBase: '#D6BE98', door: '#8A5A36', panel: '#B48CE8', pop: '#B48CE8', wood: ['#D59D5F', '#C68C50'], floor: '#D59D5F' }); // cream terrace walls, wooden deck // the Tripo pieces of the break-room and yoga paintings
 if (LOOK_DAY) for (const k in ROOM_STYLE) if (ROOM_STYLE[k] && ROOM_STYLE[k].kit) ROOM_STYLE[k].ao = true;
-if (LOOK_DAY) for (const k in DAY.rooms) { const st = ROOM_STYLE[k], d = DAY.rooms[k]; if (!st) continue; st.wall = d.wall; st.inBase = d.wall; st.floor = d.floor; st.floorM = null; st.floorMap = null; }
+if (LOOK_DAY) for (const k in DAY.rooms) { const st = ROOM_STYLE[k], d = DAY.rooms[k]; if (!st) continue; st.wall = d.wall; st.inBase = d.inBase || d.wall; if (d.floor) { st.floor = d.floor; st.floorM = null; st.floorMap = null; } } // signature rooms keep their own floors (calçadão waves, ondol, rubber mat…) and skirting colour
 for (const k of ['career', 'pharmacy', 'social', 'wedding', 'therapy', 'glowup', 'budget', 'nap', 'training', 'lab', 'moving', 'parent', 'staffroom', 'yoga', 'shop', 'detox', 'garage', 'lucha', 'ahwa', 'jjim', 'roda']) if (ROOM_STYLE[k]) Object.assign(ROOM_STYLE[k], { chunky: true, ao: true, kscale: ['career', 'social', 'glowup'].includes(k) ? 1.1 : 1 }); // pharmacy, therapy, wedding and nap layouts are already full: bigger pieces would overlap
 /* polish (preview): every room floor gets a real pattern at real scale (kit floors have UVs in metres): staggered planks with grain,
    carpet pile, small glazed tiles or terrazzo, in the room's own colours. Rooms that already had their own floor keep it. */
@@ -1574,8 +1582,13 @@ function dayDress(room) {
   const free = (p, rad) => !boxes.some((b) => p.x > b.min.x - rad && p.x < b.max.x + rad && p.z > b.min.z - rad && p.z < b.max.z + rad);
   const dg = grp(r.x, r.z, a, room.g), nW = [Math.round(-Math.sin(a)), Math.round(-Math.cos(a))], hang = (o) => { (world.roomHangs = world.roomHangs || []).push({ o, n: nW, rid: room.id }); return o; };
   const back = -Dp / 2 + 0.075;
-  D.art.forEach((c, i) => { const f = grp(-W * 0.18 + i * 0.62, back, 0, dg); f.position.y = 1.32 + i * 0.12; put(rbox(i ? 0.42 : 0.6, i ? 0.42 : 0.55, 0.03, '#F7F2EA', 0.01, { r: 0.6 }), 0, 0, 0, f); put(rbox((i ? 0.42 : 0.6) - 0.09, (i ? 0.42 : 0.55) - 0.09, 0.035, c, 0.004, { r: 0.85 }), 0, 0, 0.004, f); hang(f); });
-  if (D.shelf) propModel('nap_wallshelf').then((m) => { if (!room.g.parent) return; const o = m.clone(); o.scale.setScalar(0.8); const sh = grp(W * 0.28, -Dp / 2 + 0.2, 0, dg); sh.position.y = 1.2; sh.add(o); hang(sh); }).catch(() => {});
+  // wall pieces only where nothing tall stands against the back wall (shelves, fridges, lockers…): slide along the wall to a free stretch, else skip
+  const tall = boxes.filter((b) => b.max.y > 1.05), wallFree = (lx, hw) => { const p = toW(r, lx, back + 0.2); return lx - hw > -W / 2 + 0.25 && lx + hw < W / 2 - 0.25 && !tall.some((b) => p.x > b.min.x - hw && p.x < b.max.x + hw && p.z > b.min.z - hw && p.z < b.max.z + hw); };
+  const used = [], OFF = [0, -0.35, 0.35, -0.7, 0.7, -1.05, 1.05, -1.4, 1.4];
+  let ax = null; for (const o of OFF) { const x0 = -W * 0.18 + o; if (wallFree(x0, 0.34) && (D.art.length < 2 || wallFree(x0 + 0.62, 0.25))) { ax = x0; break; } }
+  if (ax != null) D.art.forEach((c, i) => { const f = grp(ax + i * 0.62, back, 0, dg); used.push([ax + i * 0.62, i ? 0.25 : 0.34]); f.position.y = 1.32 + i * 0.12; put(rbox(i ? 0.42 : 0.6, i ? 0.42 : 0.55, 0.03, '#F7F2EA', 0.01, { r: 0.6 }), 0, 0, 0, f); put(rbox((i ? 0.42 : 0.6) - 0.09, (i ? 0.42 : 0.55) - 0.09, 0.035, c, 0.004, { r: 0.85 }), 0, 0, 0.004, f); hang(f); });
+  if (D.shelf) { let sx = null; for (const o of OFF) { const x0 = W * 0.28 + o; if (wallFree(x0, 0.45) && !used.some(([u, h]) => Math.abs(u - x0) < h + 0.5)) { sx = x0; break; } }
+    if (sx != null) propModel('nap_wallshelf').then((m) => { if (!room.g.parent) return; const o = m.clone(); o.scale.setScalar(0.8); const sh = grp(sx, -Dp / 2 + 0.2, 0, dg); sh.position.y = 1.2; sh.add(o); hang(sh); }).catch(() => {}); }
   for (const [lx, i] of [[-W / 2 + 0.5, 0], [W / 2 - 0.5, 1]]) { const p = toW(r, lx, -Dp / 2 + 0.5); if (!free(p, 0.3)) continue;
     propModel(['plant_m', 'nap_plant'][i]).then((m) => { if (!room.g.parent) return; const o = m.clone(); o.scale.setScalar(0.95); const pg = grp(lx, -Dp / 2 + 0.5, i * 1.3, dg); pg.position.y = 0.1; pg.add(o); o.traverse((c) => { if (c.isMesh) c.castShadow = true; }); aoBlob(room.g, p.x, p.z, 0.7, 0.7); }).catch(() => {}); }
   if (D.rug) { const low = boxes.filter((b) => b.max.y < 0.95 && (b.max.x - b.min.x) < 1.1 && (b.max.z - b.min.z) < 1.1); if (low.length) {
@@ -1830,7 +1843,7 @@ function kitFrame(room, frontDoor) {
   const T = (x, z) => ({ x: x * c + z * s, z: -x * s + z * c }), V = (x, z) => ({ x: x * c - z * s, z: x * s + z * c });
   return { w: sw ? D0 : w0, D: sw ? w0 : D0, rho, T, door: room.door ? V(room.door.x, room.door.z) : null };
 }
-const DECO_DIMS = { '@menu': [1.45, 1, 0.08], '@shelf': [3.4, 1, 0.7], '@frame': [0.8, 1, 0.08], '@rug': [1, 0.02, 1] };
+const DECO_DIMS = { '@menu': [1.45, 1, 0.08], '@shelf': [3.4, 1, 0.7], '@frame': [0.8, 1, 0.08], '@rug': [1, 0.02, 1], '@mat': [0.39, 0.03, 1] };
 const DECO = {
   '@menu': (p, it) => { const H = it.h, W = H * 1.45, y = it.y || 1.7; put(rbox(W, H, 0.05, '#E9DCC0', 0.03, { r: 0.8 }), 0, y, 0, p); put(rbox(W - 0.1, H - 0.1, 0.06, '#3B5440', 0.02, { r: 0.95 }), 0, y, 0.004, p);
     put(rbox(W * 0.45, 0.05, 0.065, '#F3EEDC', 0.02, { r: 0.9 }), -W * 0.12, y + H * 0.26, 0.006, p);
@@ -1843,6 +1856,8 @@ const DECO = {
     put(cyl(0.05, 0.04, 0.06, '#F4EEE2', { r: 0.6 }), W * 0.3, y + 0.055, 0.01, p); put(cyl(0.05, 0.04, 0.06, '#9DB38C', { r: 0.6 }), W * 0.3, y + 0.115, 0.01, p); },
   '@frame': (p, it) => { const H = it.h, W = H * 0.8, y = it.y || 1.55; put(rbox(W, H, 0.04, it.c || '#C98A3A', 0.02, { r: 0.7 }), 0, y, 0, p); put(rbox(W - 0.08, H - 0.08, 0.045, '#F4E6CC', 0.01, { r: 0.95 }), 0, y, 0.003, p);
     put(sph(0.09, it.c2 || '#9DB38C', { r: 0.9 }), 0, y - H * 0.05, 0.02, p).scale.z = 0.2; put(rbox(W * 0.5, 0.04, 0.05, it.c2 || '#9DB38C', 0.01, { r: 0.9 }), 0, y - H * 0.3, 0.004, p); },
+  // a clean yoga mat (daylight look): flat rounded sheet in a soft colour with the far end rolled up
+  '@mat': (p, it) => { const l = it.len || 1.6, w = l * 0.39; put(rbox(w, 0.014, l * 0.9, it.c || '#F2A7C3', 0.006, { r: 0.9 }), 0, 0.125, -l * 0.04, p); const rl = cyl(0.045, 0.045, w, it.c || '#F2A7C3', { r: 0.9 }); rl.rotation.z = Math.PI / 2; put(rl, 0, 0.165, l * 0.43, p); },
   '@rug': (p, it) => { const r = (it.len || 1.8) / 2; put(cyl(r, r, 0.015, '#9DB38C', { r: 1 }, 32), 0, 0.14, 0, p); put(cyl(r - 0.1, r - 0.1, 0.018, '#EADBB8', { r: 1 }, 32), 0, 0.142, 0, p); put(cyl(r - 0.28, r - 0.28, 0.02, '#D9A877', { r: 1 }, 32), 0, 0.144, 0, p); put(cyl(r - 0.4, r - 0.4, 0.022, '#EADBB8', { r: 1 }, 32), 0, 0.146, 0, p); },
 };
 const ROOM_MAP = () => GC.roomMap || (GC.roomMap = canvasTex(512, 320, (c, W, H) => { c.fillStyle = '#EFE3C4'; c.fillRect(0, 0, W, H); let sd = 11; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -2021,7 +2036,8 @@ function yogaKit(g, cx, cz, room) {
   L.push({ p: 'k_speaker', h: 0.85, x: -dl / 2 - 0.4, z: bz + 0.35, rot: 0.3 }, { p: 'k_bowl', h: 0.22, x: dl / 2 + 0.3, z: bz + 0.35, rot: 0, solid: false });
   const n = seatsN(room), cols = ['k_matpink', 'k_matblue', 'k_matyellow', 'k_matpurple', 'k_mat', 'k_matpink'];
   const xs = n <= 2 ? [-0.55, 0.55] : n === 3 ? [-1.05, 0, 1.05] : [-1.5, -0.5, 0.5, 1.5], mz = S ? 0.55 : 0.5, ml = S ? 1.45 : 1.6;
-  for (let i = 0; i < n; i++) { L.push({ p: cols[i], len: ml, x: xs[i], z: mz, rot: 0, solid: false }); const q = W(xs[i], mz + 0.15); room.spots.push({ x: q.x, z: q.z, rot: Math.PI + F.rho, sit: true, y: 0.02, busy: null }); }
+  const matC = ['#F2A7C3', '#8FC1D9', '#F6D27A', '#C9B3E6', '#9ED6C0', '#F2A7C3']; // daylight: clean pastel mats instead of the crumpled, dark-shaded scanned ones
+  for (let i = 0; i < n; i++) { L.push(LOOK_DAY ? { p: '@mat', c: matC[i], len: ml, x: xs[i], z: mz, rot: 0, solid: false } : { p: cols[i], len: ml, x: xs[i], z: mz, rot: 0, solid: false }); const q = W(xs[i], mz + 0.15); room.spots.push({ x: q.x, z: q.z, rot: Math.PI + F.rho, sit: true, y: 0.02, busy: null }); }
   if (!S) { L.push({ p: 'k_towels', len: 1.1, wall: 'right', u: -1.3 }, { p: 'k_lemon', h: 1.4, x: rx - 0.66, z: D / 2 - 0.55, rot: 0 });
     L.push({ p: 'k_rug', len: 1.3, x: lx + 0.95, z: D / 2 - 0.95, rot: 0, solid: false }, { p: 'k_teatable', len: 0.6, x: lx + 0.95, z: D / 2 - 0.95, rot: 0 });
     L.push({ p: 'k_cushion', len: 0.5, x: lx + 0.4, z: D / 2 - 1.35, rot: 0, solid: false, tint: '#7FC8B8' }, { p: 'k_cushion', len: 0.5, x: lx + 1.5, z: D / 2 - 0.55, rot: 0, solid: false, tint: '#E9B949' });
@@ -2329,7 +2345,7 @@ function weddingKit(g, cx, cz, room) {
   if (first) L.push({ p: 'k_dress', h: 1.7, wall: 'left', u: 'B', gap: 0.15 });
   if (last && !S) L.push({ p: 'k_arch', h: 2.0, wall: 'back', u: 'R' });
   kitRoom(g, cx, cz, room, ROOM_STYLE.wedding.model, L, WEDDING_DIMS);
-  { const rw = w * 0.7, rd = D * 0.62, rz = (dz - 0.55 + az + 0.6) / 2; put(rbox(rw, 0.02, rd, '#B3863A', 0.01), cx + dx, 0.12, cz + rz, g); put(rbox(rw - 0.14, 0.024, rd - 0.14, '#9E1B24', 0.01), cx + dx, 0.125, cz + rz, g); } // red rug with a gold border
+  { const rw = w * 0.7, rd = D * 0.62, rz = (dz - 0.55 + az + 0.6) / 2; put(rbox(rw, 0.02, rd, (LOOK_DAY ? '#D9B068' : '#B3863A'), 0.01), cx + dx, 0.12, cz + rz, g); put(rbox(rw - 0.14, 0.024, rd - 0.14, (LOOK_DAY ? '#C2525C' : '#9E1B24'), 0.01), cx + dx, 0.125, cz + rz, g); } // red rug with a gold border
   if (first) { const mx = cx - w / 2 + (S ? 0.38 : 1.05), mz = cz + (S ? 0.1 : bz + 0.32), pg = grp(mx, mz, 0, g); put(cyl(0.2, 0.15, 0.32, '#B5623A'), 0, 0.27, 0, pg); put(cyl(0.21, 0.21, 0.04, '#8E4A2A'), 0, 0.43, 0, pg); // marigolds in a terracotta pot
     for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.13 : 0; put(sph(0.075, i % 3 ? '#F28C1E' : '#F6B41A'), Math.cos(a) * r, 0.55 + (i ? 0 : 0.06), Math.sin(a) * r, pg); } for (let i = 0; i < 5; i++) put(sph(0.05, '#3E7A3A'), Math.cos(i * 1.3) * 0.2, 0.47, Math.sin(i * 1.3) * 0.2, pg); }
   { const fr = wallHung(g, cx, cz, room, 0, -1, dx, 1.55); put(rbox(0.62, 0.78, 0.04, '#5A2E1E', 0.02), 0, 0, 0.02, fr); // framed sign above the desk
