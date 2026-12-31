@@ -204,7 +204,7 @@ const DAY = { dress: { social: { rug: '#F4B9C3', shelf: 1, art: ['#F2B66D', '#E9
     roda: { art: ['#F2C94C', '#4E9A5B'] }, lucha: { art: ['#F2B33D', '#1FA39A'] }, ahwa: { art: ['#C9873A', '#2E8C86'] }, jjim: { art: ['#F2B33D', '#E98C7A'] } }, glassUp: 0.55, exposure: 1.0, hemi: ['#FFF8F2', '#D8C9BE', 1.15], sun: ['#FFF5E9', 2.35], fill: ['#F4F0FF', 0.45], env: 0.3, ext: '#F3E5E0', corridor: [237, 221, 216], grout: '#D9C7C2', frame: '#ABA8A5',
   rooms: { // signature rooms: their own colours, softened to sit with the daylight palette (identity kept: saffron wedding, magenta lucha, Copacabana green…)
     wedding: { wall: '#F2C27A', inBase: '#E0A65A', floor: '#EFE3D0' }, glowup: { wall: '#F2BCC1', inBase: '#E3A0A8' }, moving: { wall: '#EDDDBA', inBase: '#D6BE8E' }, shop: { wall: '#F3BCA3', inBase: '#E3A086' },
-    roda: { wall: '#A9CF86', inBase: '#F2D06B' }, lucha: { wall: '#E68AAB', inBase: '#5DB8AE' }, ahwa: { wall: '#EBCB9C', inBase: '#5FA9A3' }, jjim: { wall: '#DDAE7E', inBase: '#B98552' },
+    roda: { wall: '#A9CF86', inBase: '#F2D06B' }, lucha: { wall: '#E68AAB', inBase: '#5DB8AE', floor: '#57525E' }, ahwa: { wall: '#EBCB9C', inBase: '#5FA9A3' }, jjim: { wall: '#DDAE7E', inBase: '#B98552' },
     social: { wall: '#ECA4B1', floor: '#F0C8CE' }, lab: { wall: '#B5C8AD', floor: '#E6E6DF' }, nap: { wall: '#CBB5DF', floor: '#E5D9EE' }, garage: { wall: '#E9C795', floor: '#E5C5A4' }, budget: { wall: '#A9CDB2', floor: '#DCE6DA' }, therapy: { wall: '#E9B89E', floor: '#EFD9CB' },
     pharmacy: { wall: '#A9D1C8', floor: '#E3E8E3' }, detox: { wall: '#C5D3A2', floor: '#E7E9D8' }, cafe: { wall: '#EBB89A', floor: '#EFE2D6' }, toilet: { wall: '#B3CBE0', floor: '#E3E8EE' }, parent: { wall: '#AFC8E2', floor: '#EBD3AE' }, career: { wall: '#B5BCE0', floor: '#E4E2EC' } }, kits: { social_kit: 'social_kit_n', lab_kit: 'lab_kit_n', nap_kit: 'nap_kit_n', garage_kit: 'garage_kit_n' } };
 const BASE_EXPO = LOOK_DAY ? DAY.exposure : 0.92;
@@ -2382,7 +2382,7 @@ function weddingKit(g, cx, cz, room) {
   if (first) L.push({ p: 'k_dress', h: 1.7, wall: 'left', u: 'B', gap: 0.15 });
   if (last && !S) L.push({ p: 'k_arch', h: 2.0, wall: 'back', u: 'R' });
   kitRoom(g, cx, cz, room, ROOM_STYLE.wedding.model, L, WEDDING_DIMS);
-  { const rw = w * 0.7, rd = D * 0.62, rz = (dz - 0.55 + az + 0.6) / 2; put(rbox(rw, 0.02, rd, '#B3863A', 0.01), cx + dx, 0.12, cz + rz, g); put(rbox(rw - 0.14, 0.024, rd - 0.14, '#9E1B24', 0.01), cx + dx, 0.125, cz + rz, g); } // red rug with a gold border
+  { const rw = w * 0.7, rd = D * 0.62, rz = (dz - 0.55 + az + 0.6) / 2; put(rbox(rw, 0.02, rd, (LOOK_DAY ? '#D9B068' : '#B3863A'), 0.01), cx + dx, 0.12, cz + rz, g); put(rbox(rw - 0.14, 0.024, rd - 0.14, (LOOK_DAY ? '#C2525C' : '#9E1B24'), 0.01), cx + dx, 0.125, cz + rz, g); } // red rug with a gold border
   if (first) { const mx = cx - w / 2 + (S ? 0.38 : 1.05), mz = cz + (S ? 0.1 : bz + 0.32), pg = grp(mx, mz, 0, g); put(cyl(0.2, 0.15, 0.32, '#B5623A'), 0, 0.27, 0, pg); put(cyl(0.21, 0.21, 0.04, '#8E4A2A'), 0, 0.43, 0, pg); // marigolds in a terracotta pot
     for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 0.13 : 0; put(sph(0.075, i % 3 ? '#F28C1E' : '#F6B41A'), Math.cos(a) * r, 0.55 + (i ? 0 : 0.06), Math.sin(a) * r, pg); } for (let i = 0; i < 5; i++) put(sph(0.05, '#3E7A3A'), Math.cos(i * 1.3) * 0.2, 0.47, Math.sin(i * 1.3) * 0.2, pg); }
   { const fr = wallHung(g, cx, cz, room, 0, -1, dx, 1.55); put(rbox(0.62, 0.78, 0.04, '#5A2E1E', 0.02), 0, 0, 0.02, fr); // framed sign above the desk
