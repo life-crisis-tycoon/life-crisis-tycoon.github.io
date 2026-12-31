@@ -193,6 +193,7 @@ renderer.debug.onShaderError = (gl, prog, vs, fs) => { try { const log = [gl.get
   let el = document.getElementById('shaderErr'); if (!el) { el = document.createElement('div'); el.id = 'shaderErr'; el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:96px;z-index:99999;background:#fff3f0;color:#8a1f11;font:12px/1.3 monospace;padding:8px;border-radius:8px;max-height:30vh;overflow:auto;box-shadow:0 2px 8px rgba(0,0,0,.2)'; el.onclick = () => el.remove(); document.body.appendChild(el); }
   el.textContent = 'Erreur graphique (capture d\'écran pour le support, touche pour fermer) : ' + window.__shaderErr.join(' || '); } catch (e) {} }; // preview: soft, blurred shadows (variance maps)
 /* daylight look (preview, ?look=day): soft daylight, neutral tone mapping, colour carried by the materials; one place for its values */
+const QS_ = new URLSearchParams(location.search), GLASS_BASIC = QS_.get('glass') === 'basic', FRONT_DOOR = QS_.get('front') !== 'glass'; // entrance: solid walls in the room colour + glass door (lighter on phones); ?front=glass shows the full glass front // preview tests: cheaper glass / glass door only
 const LOOK_DAY = !/[?&]look=classic\b/.test(location.search); // daylight look is the default; ?look=classic shows the previous one
 const DAY = { dress: { social: { rug: '#F4B9C3', shelf: 1, art: ['#F2B66D', '#E98C7A'] }, lab: { shelf: 1, art: ['#8FC1D9', '#A9C3A6'] }, nap: { art: ['#C9B3E6', '#F6D27A'] }, garage: { shelf: 1, art: ['#F2B66D', '#91B4A0'] } }, glassUp: 0.55, exposure: 1.0, hemi: ['#FFF8F2', '#D8C9BE', 1.15], sun: ['#FFF5E9', 2.35], fill: ['#F4F0FF', 0.45], env: 0.3, ext: '#F3E5E0', corridor: [237, 221, 216], grout: '#D9C7C2', frame: '#ABA8A5',
   rooms: { social: { wall: '#ECA4B1', floor: '#F0C8CE' }, lab: { wall: '#B5C8AD', floor: '#E6E6DF' }, nap: { wall: '#CBB5DF', floor: '#E5D9EE' }, garage: { wall: '#E9C795', floor: '#E5C5A4' }, budget: { wall: '#A9CDB2', floor: '#DCE6DA' }, therapy: { wall: '#E9B89E', floor: '#EFD9CB' },
@@ -430,10 +431,15 @@ function attachHandProps(av, key) {
       const aq = av.getWorldQuaternion(new THREE.Quaternion()), bq = bone.getWorldQuaternion(new THREE.Quaternion());
       m.quaternion.copy(bq.clone().invert().multiply(aq).multiply(qd));
       const wp = bone.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...P[2]).multiplyScalar(as.x).applyQuaternion(aq)); bone.worldToLocal(wp); m.position.copy(wp);
-      m.scale.setScalar(as.x / (ws.x || 1)); m.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.frustumCulled = false; } }); bone.add(m); }).catch(() => {}); }
+      m.scale.setScalar(as.x / (ws.x || 1)); m.traverse((c) => { if (c.isMesh) { c.castShadow = !PHONE; c.frustumCulled = false; } }); bone.add(m); }).catch(() => {}); }
 }
+// phones: characters don't go into the shadow map (it then only holds the building and furniture, so it is refreshed a few times a second
+// instead of every frame); each one stands on a soft round contact shadow instead
+const PHONE = MOBILE || GFX.low;
+function phoneGround(a) { if (!PHONE) return; a.updateMatrixWorld(true); a.traverse((c) => { if (c.isMesh) c.castShadow = false; }); const ws = a.getWorldScale(new THREE.Vector3()).x || 1;
+  const b = new THREE.Mesh(GC.aoPlane || (GC.aoPlane = new THREE.PlaneGeometry(1, 1)), aoMat('aoBlob', AO_BLOB())); b.rotation.x = -Math.PI / 2; b.scale.set(0.72 / ws, 0.72 / ws, 1); b.position.y = 0.012 / ws; b.renderOrder = 1; b.userData.charBlob = true; a.add(b); }
 function person(o, kind) {
-  if (kind && canGLB(kind, outfitKey(kind, o))) { try { const a = makeGLBAvatar(o, kind, outfitKey(kind, o)); a.scale.multiplyScalar(CHAR_BOOST); if (o && o.vm && HAND_PROPS[o.vm]) attachHandProps(a, o.vm); return a; } catch (e) { CHAR.errors.push('avatar ' + e.message); } }
+  if (kind && canGLB(kind, outfitKey(kind, o))) { try { const a = makeGLBAvatar(o, kind, outfitKey(kind, o)); a.scale.multiplyScalar(CHAR_BOOST); if (o && o.vm && HAND_PROPS[o.vm]) attachHandProps(a, o.vm); phoneGround(a); return a; } catch (e) { CHAR.errors.push('avatar ' + e.message); } }
   return proceduralPerson(o);
 }
 function proceduralPerson(o) {
@@ -1383,7 +1389,7 @@ function wallSegV2(x0, z0, x1, z1, S, parent) {
   if (LOOK_DAY) { // daylight look: thin square walls in the room colour, one light façade colour outside, a slim cap and a soft warm-white strip; the entrance side is a glass front
     const paint = parent.userData.wall || S.wall;
     if (parent.userData.door) {
-      const g = GC.glassM || (GC.glassM = new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0, depthWrite: false }));
+      const g = GC.glassM || (GC.glassM = GLASS_BASIC ? new THREE.MeshBasicMaterial({ color: '#F3F7F9', transparent: true, opacity: 0.12, depthWrite: false }) : new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, metalness: 0, depthWrite: false }));
       const hg = h + DAY.glassUp, pane = new THREE.Mesh(new THREE.BoxGeometry(alongX ? len : 0.02, hg, alongX ? 0.02 : len), g); pane.position.set(cx, hg / 2 + 0.1, cz); pane.renderOrder = 2; parent.add(pane);
       const fr = DAY.frame; run(-0.02, 0.02, 0.03, 0.115, fr, 0.008, { m: 0.6, r: 0.35 }); run(-0.02, 0.02, 0.035, hg + 0.085, fr, 0.008, { m: 0.6, r: 0.35 });
       for (const e of [-1, 1]) put(rbox(alongX ? 0.03 : 0.035, hg, alongX ? 0.035 : 0.03, fr, 0.008, { m: 0.6, r: 0.35 }), alongX ? cx + e * (len / 2 - 0.015) : cx, hg / 2 + 0.1, alongX ? cz : cz + e * (len / 2 - 0.015), parent);
@@ -1501,7 +1507,7 @@ function buildRoom(r) {
   const near = (a, b) => Math.abs(a - b) < 0.05;
   const outer = (x, z, nz) => !inFloor(x, z) && !(nz > 0 && z > 6.5), mx = (q.x0 + q.x1) / 2, mz = (q.z0 + q.z1) / 2;
   const ca0 = Math.cos(r.a), sa0 = Math.sin(r.a), loc = (nx, nz) => Math.round(nx * ca0 - nz * sa0) + ',' + Math.round(nx * sa0 + nz * ca0); // world side -> room-local side
-  const doorSide = (sg, d) => { sg.userData.door = !!d; return sg; };
+  const doorSide = (sg, d) => { sg.userData.door = !!d && !FRONT_DOOR; return sg; };
   const wallG = [], V2 = !!(RS && RS.v2); const side = (nx, nz, ow) => { const sg = new THREE.Group(); g.add(sg); sg.userData.n = [nx, nz]; sg.userData.outer = !!ow; sg.userData.q = q; if (RS && RS.wallSide) sg.userData.wall = RS.wallSide[loc(nx, nz)]; sg.userData.p = [nx ? (nx < 0 ? q.x0 : q.x1) : mx, nz ? (nz < 0 ? q.z0 : q.z1) : mz]; wallG.push(sg); return sg; };
   { const o = outer(mx, q.z0 - 0.3, -1); if (!o || V2) wallWithGap(q.x0, q.z0, q.x1, q.z0, near(dp.z, q.z0) ? dp.x : 0, doorSide(side(0, -1, o), near(dp.z, q.z0)), RS); }
   { const o = outer(mx, q.z1 + 0.3, 1); if (!o || V2) wallWithGap(q.x0, q.z1, q.x1, q.z1, near(dp.z, q.z1) ? dp.x : 0, doorSide(side(0, 1, o), near(dp.z, q.z1)), RS); }
@@ -1572,15 +1578,15 @@ function dayDress(room) {
 }
 function buildDayDoor(r, g, RS, H0, dp) {
   const H = H0 + DAY.glassUp, fr = DAY.frame, fo = { m: 0.6, r: 0.35 }, W = DOOR_W + 0.1;
-  const gm = GC.glassM || (GC.glassM = new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false }));
+  const gm = GC.glassM || (GC.glassM = GLASS_BASIC ? new THREE.MeshBasicMaterial({ color: '#F3F7F9', transparent: true, opacity: 0.12, depthWrite: false }) : new THREE.MeshPhysicalMaterial({ color: '#EEF4F7', transparent: true, opacity: 0.13, roughness: 0.05, depthWrite: false }));
   for (const sx of [-1, 1]) put(rbox(0.03, H, 0.04, fr, 0.008, fo), sx * W / 2, H / 2 + 0.1, 0, g);
   const head = put(rbox(W, 0.03, 0.04, fr, 0.008, fo), 0, DOOR_H + 0.1, 0, g);
   const top = new THREE.Mesh(new THREE.BoxGeometry(W, H - DOOR_H, 0.02), gm); top.position.y = DOOR_H + 0.1 + (H - DOOR_H) / 2; top.renderOrder = 2; g.add(top);
-  // the leaf reads as a pair of glass doors: two panes, a slim centre bar, two vertical pulls
-  const piv = grp(-DOOR_W / 2, 0, 0, g); piv.position.y = 0.1; const lw = DOOR_W - 0.02, lh = DOOR_H - 0.02;
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.02), gm); pane.position.set(lw / 2, lh / 2, 0); pane.renderOrder = 2; piv.add(pane);
-  for (const [w2, h2, x2, y2] of [[lw, 0.03, lw / 2, 0.015], [lw, 0.025, lw / 2, lh - 0.0125], [0.025, lh, 0.0125, lh / 2], [0.025, lh, lw - 0.0125, lh / 2], [0.03, lh, lw / 2, lh / 2]]) put(rbox(w2, h2, 0.03, fr, 0.006, fo), x2, y2, 0, piv);
-  for (const sx of [-1, 1]) for (const fz of [-1, 1]) put(rbox(0.022, 0.42, 0.022, '#5A5652', 0.008, { m: 0.5, r: 0.4 }), lw / 2 + sx * 0.08, 1.05, fz * 0.035, piv);
+  // automatic sliding doors: two glass leaves that part sideways into the wall when someone comes near (no swing to clip through people)
+  const lw = DOOR_W / 2 - 0.015, lh = DOOR_H - 0.02, leaves = [];
+  for (const sx of [-1, 1]) { const lf = grp(sx * (lw / 2 + 0.005), 0, 0, g); lf.position.y = 0.1; lf.userData.x0 = lf.position.x; lf.userData.sx = sx; leaves.push(lf);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.02), gm); pane.position.set(0, lh / 2, 0); pane.renderOrder = 2; lf.add(pane);
+    for (const [w2, h2, x2, y2] of [[lw, 0.03, 0, 0.015], [lw, 0.025, 0, lh - 0.0125], [0.025, lh, -lw / 2 + 0.0125, lh / 2], [0.025, lh, lw / 2 - 0.0125, lh / 2]]) put(rbox(w2, h2, 0.03, fr, 0.006, fo), x2, y2, 0, lf); } // automatic: no handles
   // physical sign on the glass right above the entrance: warm white panel, colour dot, the room's name in charcoal on both faces
   const name = rn(r.type), key = 'daySign|' + r.type;
   const tex = GC[key] || (GC[key] = canvasTex(1024, 192, (c, W2) => { const Hc = 192; c.fillStyle = '#FBF7F2'; c.fillRect(0, 0, W2, Hc); c.fillStyle = RS.wall || '#E8A5AD'; c.beginPath(); c.arc(84, Hc / 2, 30, 0, 6.3); c.fill();
@@ -1588,7 +1594,7 @@ function buildDayDoor(r, g, RS, H0, dp) {
   const sw = 2.6, sh = 0.48, sm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), sign = grp(0, 0, 0, g); sign.position.y = DOOR_H + 0.1 + 0.05 + sh / 2;
   put(rbox(sw + 0.04, sh + 0.04, 0.05, '#FBF7F2', 0.02, { r: 0.6 }), 0, 0, 0, sign);
   for (const fz of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), sm); pl.position.z = fz * 0.026; if (fz < 0) pl.rotation.y = Math.PI; sign.add(pl); }
-  const d = { g, leaves: [piv], top, head, x: dp.x, z: dp.z, open: 0, kit: false, sign };
+  const d = { g, leaves, slide: lw - 0.04, top, head, x: dp.x, z: dp.z, open: 0, kit: false, sign };
   (world.doors = (world.doors || []).filter((o) => o.g.parent && o.g.parent.parent)).push(d);
   return d;
 }
@@ -1693,7 +1699,8 @@ function doorsUpdate(dt) {
     if (!want && d.open > 0.12 && d.open * (1 - Math.min(1, dt * 4)) <= 0.12) AU.sfx('doorShut', hearVol(d) * 0.6);
     d.open += (want - d.open) * Math.min(1, dt * (want ? 9 : 4));
     const e = d.open * d.open * (3 - 2 * d.open);
-    d.leaves[0].rotation.y = e * 1.5; // swings into the room
+    if (d.slide) for (const lf of d.leaves) lf.position.x = lf.userData.x0 + lf.userData.sx * e * d.slide; // sliding pair parts sideways
+    else d.leaves[0].rotation.y = e * 1.5; // swings into the room
   }
 }
 // keep every piece of furniture inside the room: push it back from the walls (and the seats/spots that go with it)
@@ -2244,7 +2251,7 @@ function napKit(g, cx, cz, room) {
 
   const two = (room.nst || 1) > 1; // large room: the beds fill each half, so no lamp in the corner and the dresser moves past the bed ends
   if (first && !S) L.push(two ? null : { p: '@plant', s: 1.0, v: 'nap_plant', vh: 1.5, wall: 'left', u: 0.42 }, { p: 'k_dresser', h: 0.85, wall: 'left', u: two ? -0.25 : -0.75 }, { p: 'k_armchair', h: 0.9, wall: 'left', u: two ? 1.2 : 1.4, r: -H, fabric: '#B9A8E0', lift: 0.45 }); // monstera between the dresser and the armchair, in view (not by a bed head) // armchair model faces +x
-  if (!S) L.push({ p: 'k_rug', len: 2.5, x: -0.35, z: 0.35, solid: false, onModel: (m) => furShells(m, LOOK_DAY ? '#BFA9EA' : '#EEEAF2', 12, 0.08) }); // reference: big white cloud rug in the middle of the room, long soft pile // the owner's cloud rug, with a real fluffy pile // the owner's cloud rug, with its own fluffy texture
+  if (!S) L.push({ p: 'k_rug', len: 2.5, x: -0.35, z: 0.35, solid: false, onModel: (m) => furShells(m, LOOK_DAY ? '#BFA9EA' : '#EEEAF2', PHONE ? 5 : 12, 0.08) }); // reference: big white cloud rug in the middle of the room, long soft pile // the owner's cloud rug, with a real fluffy pile // the owner's cloud rug, with its own fluffy texture
   for (const it of L) if (it && !it.glow && it.p !== 'k_moon') it.tint = it.p === 'k_rug' ? (LOOK_DAY ? '#B39BE2' : null) : '#ECE8F2'; for (const it of L) if (it && it.p === 'k_dresser') it.lift = 0.4; // dimmed room: everything a little darker and warmer, only the lamps and the moon stay bright
   const at = kitRoom(g, cx, cz, room, ROOM_STYLE.nap.model, L, NAP_DIMS), bz = cz - D / 2;
   if (!GFX.low && !MOBILE && sp > 1.45) for (let i = 0; i < n - 1; i++) { const pl = new THREE.PointLight('#FFB46A', 1.1, 1.5, 2); pl.position.set(cx + (i + 0.5 - (n - 1) / 2) * sp, 0.55, bz + 0.45); g.add(pl); } // a small pool of lamp light at each bedside, nothing on the sleepers' faces // the warm, dimmed glow of the lamps and the moon
@@ -4476,10 +4483,13 @@ function placeValid(p) {
   for (let x = q.x0 + 0.25; x < q.x1; x += 0.5) for (let z = q.z0 + 0.25; z < q.z1; z += 0.5) if (!buildable(x, z)) return false;
   const others = S.rooms.filter((r) => !p.edit || r.id !== p.edit.id);
   for (const o of others) { const b = roomRect(o); if (q.x0 < b.x1 - 0.01 && q.x1 > b.x0 + 0.01 && q.z0 < b.z1 - 0.01 && q.z1 > b.z0 + 0.01) return false; }
-  const all = others.concat([p]), blk = makeGrid(all), hub = { x: 3, z: 3 };
-  for (const r of all) if (!reach(blk, hub, doorPt(r, 0.35))) return false;
-  if (!reach(blk, hub, { x: 3, z: 9 })) return false;
-  { const before = lotAccess(makeGrid(others)), after = lotAccess(blk); if (before.some((ok, i) => ok && !after[i])) { p.lotBlock = true; return false; } p.lotBlock = false; } // never wall off a plot you can still buy or build on
+  // reachability is judged against the centre without this room: the new spot must not cut off a door (or the street) that can be reached now,
+  // and its own door must be reachable. A door that is already cut off (decor or a desk in front of it) no longer blocks every placement.
+  const all = others.concat([p]), blk = makeGrid(all), was = makeGrid(others), hub = { x: 3, z: 3 };
+  if (!reach(blk, hub, doorPt(p, 0.35))) return false;
+  for (const r of others) { const d = doorPt(r, 0.35); if (!reach(blk, hub, d) && reach(was, hub, d)) return false; }
+  if (!reach(blk, hub, { x: 3, z: 9 }) && reach(was, hub, { x: 3, z: 9 })) return false;
+  { const before = lotAccess(was), after = lotAccess(blk); if (before.some((ok, i) => ok && !after[i])) { p.lotBlock = true; return false; } p.lotBlock = false; } // never wall off a plot you can still buy or build on
   return true;
 }
 // for every lot the player doesn't own yet: can a builder still walk from the hall to its edge? (sampled every 0.5 m just outside it)
@@ -5101,6 +5111,7 @@ function loop(now) {
   if (scMixer) scMixer.update(rdt);
   if (CHAR.active.size) updateCharacters(inGame && loop.held ? rdt : rdt * (inGame ? (speedMul || 0) : 1), inGame && loop.held); /* held or paused: walkers freeze, everyone else keeps breathing / idling in real time */ // while the game is held (menu, build mode) walkers stop mid-stride instead of marching on the spot
   if (creating) renderPreview(now);
+  if (PHONE) { renderer.shadowMap.autoUpdate = false; if (!((loop.sf = (loop.sf || 0) + 1) % 20)) { renderer.shadowMap.needsUpdate = true; for (const v of (R.visitors || []).concat(R.staff || [])) if (v.av) v.av.traverse((c) => { if (c.isMesh) c.castShadow = false; }); } } // (held items added later don't cast either) // phones: static shadows, refreshed ~3 times a second
   renderer.render(scene, cam);
   requestAnimationFrame(loop);
 }
