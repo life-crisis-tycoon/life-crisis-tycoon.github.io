@@ -136,3 +136,11 @@ Read this first. The user (French or English; answer in the language she writes 
 - settle(): seated people pushed 0.04 + 0.55·(scale−1) m forward (bigger characters sank into backrests). 'armchair' GLB faces −z: glbSwap with rot π.
 - stepWalker: slows the step while the heading differs by > 0.5 rad (no crab-walk at corners).
 - Note: chars.js has no ?v= cache-buster; phones may keep the old copy for ~10 min.
+
+## Staff: strengths, quirks, experience badges, veterans (2026-12-31, live)
+- Old traits (`TRAITS`) no longer act; they are only read once to convert old saves (`migrateStaff`, called in startGame and on veterans): same person always gets the same strength/quirk, taken from an old trait when one fits (Calm Voice→calm, Has a Dog→bedside, Spreadsheet Wizard→fast, Actually Reads Emails→seller, Gym Rat→steady; Gym Rat/Plant Parent/Main Character/Astrology Fan → stretch/plants/shades/astro quirks). `st.traits` is kept untouched.
+- `STRENGTHS` (one per employee, role pools via `strPool`): calm (waiting visitors within 4 m: patience ×0.7, in patienceRate), bedside (cure vibe +0.3 through traitVal 'vibe'), seller (treatment fee ×1.15), fast (experience ×2), steady (energy drain ÷1.43, event slowdowns ignored), handy (maint work ×1.4), sharp (research ×1.25), mentor (courses ×1.3).
+- `QUIRKS`: personality only, a floatAt bubble every 75–165 s while working.
+- Experience `st.xp[roomType|'desk']`: +1 per finished treatment / check-in (`gainXp`), badges at `BADGE_AT` = 15/45/100 → `xpF` +10/20/30 % speed in that room. Toast + chat on each new badge. `bestFree(room)` (assignStaff) sends the free person with the most experience there.
+- Veterans: save() stores `profile.prevCity`; `startNew(city)` loads that city's save and, after the tutorial question, `offerVets` lets the player copy up to 3 staff (they stay in the old city). A veteran with the same name+role as a starting employee (Amara) replaces that one instead of making a twin.
+- Strings: `EXTRA36` in i18n_mgr.js (7 languages). Preview commits b4124eb, 68e4a61.
