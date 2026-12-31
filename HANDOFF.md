@@ -5,6 +5,10 @@
 > Every session: `git pull` first, commit and push to main when done, so parallel conversations never diverge.
 
 
+## ⚠️ BEFORE PUBLIC LAUNCH — remind the owner (asked 2026-12-31)
+- Switch the progression rule: London keeps "1st star (the goal) opens the next city", but **every city after London must need all 3 stars to open the next one**. Not done yet on purpose (the owner is still testing and doesn't want to replay every city). Code: `checkGoals()` unlocks on `wasStars === 0 && S.stars > 0`; the map's `unlocked()` and the brief's ribbons (`mst.goal` / `mst.bonus`) and `tut.6` text must change with it.
+- Raise this with the owner before any store / Poki / CrazyGames submission.
+
 ## LIVE (done 2026-11-06)
 - Game: https://life-crisis-tycoon.github.io/ — repo github.com/life-crisis-tycoon/life-crisis-tycoon.github.io (GitHub org; old gnaine/Life-crisis-tycoon is obsolete). Before a Google Play release, move to a custom domain (Play app is bound to its domain; local saves are per web address) (GitHub Pages, main branch, root, `.nojekyll`). A push redeploys in ~4 min.
 - Supabase project `life-crisis-tycoon` (ref pvihszrcjosdyxmkcklu, eu-west-3, org "gnaine's Org"). Tables: `saves` (RLS own rows), `profiles` (user_id, username unique case-insensitive 3–16 `[A-Za-z0-9_.-]`, public read, own write).
