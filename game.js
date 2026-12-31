@@ -7,6 +7,7 @@ import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
 import { CHAR, loadCharacters, canGLB, makeGLBAvatar, updateCharacters, loadFull, slimTextures, MOBILE, trainClips } from './chars.js';
+CHAR.groundFix = !/[?&]ground=0\b/.test(location.search); // feet planted on the floor (chars.js plant)
 import { TV, t, tList, setLang, detectLang, getLang, LANGS, DICT } from './i18n.js';
 import { EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, EXTRA6, EXTRA7, EXTRA8, EXTRA9, EXTRA10, EXTRA11, EXTRA12, EXTRA13, EXTRA14, EXTRA15, EXTRA16, EXTRA17, EXTRA18, EXTRA19, EXTRA20, EXTRA21, EXTRA22, EXTRA23, EXTRA24, EXTRA25, EXTRA26, EXTRA27, EXTRA28, EXTRA29, EXTRA30, EXTRA31, EXTRA32, EXTRA33, EXTRA34, EXTRA35 } from './i18n_mgr.js';
 import { EPI } from './i18n_epi.js';
@@ -369,23 +370,26 @@ function outfitKey(kind, o) { return kind === 'staff' ? (o.role === 'barista' ? 
 // ---- modelled visitors: 28 people; who shows up depends on the city's population, never on the problem they bring ----
 // h = height in m (HUD placement), kid = only comes along with a family group
 const VIS = { sp_health: { h: 1.82 }, sp_safety: { h: 1.8 }, sp_mystery: { h: 1.66 }, sp_influencer: { h: 1.65 }, sp_trainer: { h: 1.68 }, v01: { h: 1.65 }, v02: { h: 1.8 }, v03: { h: 1.68 }, v04: { h: 1.74 }, v05: { h: 1.62 }, v06: { h: 1.75 }, v07: { h: 1.63 }, v08: { h: 1.76 }, v09: { h: 1.65 }, v10: { h: 1.35, chair: true }, v11: { h: 1.64 }, v12: { h: 1.8 }, v13: { h: 1.66 }, v14: { h: 1.78 },
-  v15: { h: 1.8 }, v16: { h: 1.74 }, v17: { h: 1.6 }, v18: { h: 1.7 }, v19: { h: 1.6 }, v20: { h: 1.63 }, v21: { h: 1.56 }, v22: { h: 1.78 }, v23: { h: 1.66 }, v24: { h: 1.8 }, v25: { h: 1.15, kid: 1 }, v26: { h: 1.28, kid: 1 }, v27: { h: 1.2, kid: 1 }, v28: { h: 1.22, kid: 1 } };
+  v15: { h: 1.8 }, v16: { h: 1.74 }, v17: { h: 1.6 }, v18: { h: 1.7 }, v19: { h: 1.6 }, v20: { h: 1.63 }, v21: { h: 1.56 }, v22: { h: 1.78 }, v23: { h: 1.66 }, v24: { h: 1.8 }, v25: { h: 1.15, kid: 1 }, v26: { h: 1.28, kid: 1 }, v27: { h: 1.2, kid: 1 }, v28: { h: 1.22, kid: 1 }, // 26 more locals (Meshy, Dec 2026): Cairo, Mexico City, Mumbai, São Paulo, Lagos, Seoul, London, New York
+  v29: { h: 1.25, kid: 1 }, v30: { h: 1.66 }, v31: { h: 1.70 }, v32: { h: 1.76 }, v33: { h: 1.64 }, v34: { h: 1.62 }, v35: { h: 1.72 }, v36: { h: 1.55 }, v37: { h: 1.72 }, v38: { h: 1.18, kid: 1 }, v39: { h: 1.74 }, v40: { h: 1.70 }, v41: { h: 1.65 }, v42: { h: 1.60 }, v43: { h: 1.76 }, v44: { h: 1.70 }, v45: { h: 1.62 }, v46: { h: 1.63 }, v47: { h: 1.56 }, v48: { h: 1.62 }, v49: { h: 1.58 }, v50: { h: 1.65 }, v51: { h: 1.78 }, v52: { h: 1.66 }, v53: { h: 1.74 }, v54: { h: 1.64 } };
 const VIS_POOL = {
-  london: { v01: 3, v02: 3, v03: 4, v04: 4, v05: 3, v06: 3, v07: 2, v08: 2, v09: 2, v10: 1, v11: 3, v12: 4, v15: 1, v22: 1, v25: 1, v26: 1, v27: 1, v28: 1 },
-  lagos: { v01: 4, v02: 4, v11: 4, v13: 6, v14: 5, v15: 6, v16: 5, v10: 1, v12: 1, v03: 1, v06: 1, v25: 2, v26: 2 },
-  mumbai: { v05: 5, v06: 5, v17: 6, v18: 5, v19: 6, v10: 1, v03: 1, v02: 1, v27: 3 },
-  seoul: { v07: 5, v08: 5, v20: 6, v21: 5, v22: 6, v10: 1, v03: 1, v12: 1, v02: 1, v28: 3 },
-  newyork: { v01: 3, v02: 3, v03: 3, v04: 3, v05: 2, v06: 2, v07: 2, v08: 2, v09: 3, v10: 1, v11: 3, v12: 3, v13: 2, v15: 2, v17: 2, v20: 2, v22: 2, v23: 2, v24: 2, v25: 2, v26: 2, v27: 2, v28: 2 },
-  mexico: { v09: 5, v24: 5, v23: 4, v03: 2, v04: 2, v12: 2, v01: 2, v02: 2, v11: 1, v10: 1, v25: 2, v26: 2, v27: 1 },
-  cairo: { v13: 3, v14: 2, v17: 4, v18: 4, v19: 3, v05: 3, v06: 3, v01: 2, v02: 2, v15: 2, v16: 2, v10: 1, v25: 2, v26: 2, v27: 2 },
-  saopaulo: { v09: 5, v24: 5, v23: 3, v03: 3, v04: 3, v12: 3, v02: 3, v01: 2, v11: 2, v07: 1, v10: 1, v25: 1, v26: 1, v27: 1 },
+  london: { v01: 3, v02: 3, v03: 4, v04: 4, v05: 3, v06: 3, v07: 2, v08: 2, v09: 2, v10: 1, v11: 3, v12: 4, v15: 1, v22: 1, v25: 1, v26: 1, v27: 1, v28: 1, v49: 3, v50: 4, v51: 4 },
+  lagos: { v01: 4, v02: 4, v11: 4, v13: 6, v14: 5, v15: 6, v16: 5, v10: 1, v12: 1, v03: 1, v06: 1, v25: 2, v26: 2, v44: 5, v48: 4 },
+  mumbai: { v05: 5, v06: 5, v17: 6, v18: 5, v19: 6, v10: 1, v03: 1, v02: 1, v27: 3, v39: 5, v40: 4, v42: 5 },
+  seoul: { v07: 5, v08: 5, v20: 6, v21: 5, v22: 6, v10: 1, v03: 1, v12: 1, v02: 1, v28: 3, v46: 5, v47: 4 },
+  newyork: { v01: 3, v02: 3, v03: 3, v04: 3, v05: 2, v06: 2, v07: 2, v08: 2, v09: 3, v10: 1, v11: 3, v12: 3, v13: 2, v15: 2, v17: 2, v20: 2, v22: 2, v23: 2, v24: 2, v25: 2, v26: 2, v27: 2, v28: 2, v52: 3, v53: 3, v54: 3 },
+  mexico: { v34: 5, v35: 5, v36: 4, v37: 5, v38: 2, v09: 2, v24: 2, v23: 2, v03: 1, v04: 1, v12: 1, v01: 1, v02: 1, v11: 1, v10: 1, v25: 1, v26: 1, v27: 1 },
+  cairo: { v29: 2, v30: 5, v31: 4, v32: 5, v33: 5, v05: 2, v06: 2, v13: 1, v14: 1, v17: 1, v18: 1, v01: 1, v02: 1, v10: 1, v25: 1, v26: 1, v27: 1 },
+  saopaulo: { v09: 5, v24: 5, v23: 3, v03: 3, v04: 3, v12: 3, v02: 3, v01: 2, v11: 2, v07: 1, v10: 1, v25: 1, v26: 1, v27: 1, v41: 5, v43: 5, v45: 4 },
 };
 const visPool = (c) => VIS_POOL[c || (S && S.city) || 'london'] || VIS_POOL.london;
 function pickVis(kid, noChair) {
   const P = visPool(), ks = Object.keys(P).filter((k) => !!VIS[k].kid === !!kid && !(noChair && VIS[k].chair)); if (!ks.length) return null;
   let r = RNG() * ks.reduce((a, k) => a + P[k], 0); for (const k of ks) { r -= P[k]; if (r <= 0) return k; } return ks[ks.length - 1];
 }
-const VIS_MALE = new Set(['sp_health', 'sp_safety', 'v02', 'v04', 'v06', 'v08', 'v10', 'v12', 'v14', 'v15', 'v16', 'v18', 'v22', 'v23', 'v24', 'v26', 'v28']);
+// children who come along with a family: the city's own kids first (Cairo and Mexico City have theirs), else the shared ones
+const kidKeys = () => { const own = Object.keys(visPool()).filter((k) => VIS[k] && VIS[k].kid && CHAR.A.full[k]); return own.length ? own : ['v25', 'v26', 'v27', 'v28'].filter((k) => CHAR.A.full[k]); };
+const VIS_MALE = new Set(['sp_health', 'sp_safety', 'v02', 'v04', 'v06', 'v08', 'v10', 'v12', 'v14', 'v15', 'v16', 'v18', 'v22', 'v23', 'v24', 'v26', 'v28', 'v29', 'v31', 'v32', 'v35', 'v37', 'v39', 'v40', 'v43', 'v51', 'v53']);
 // body language by problem (shared clips, bought once): how they walk, wait and sit
 const PSTYLE = {}; const sty = (ks, st) => ks.split(' ').forEach((k) => (PSTYLE[k] = st));
 sty('doom group apps filter novela', { walk: 'WalkText' });
@@ -853,7 +857,7 @@ function buildWorld() {
   desk.traverse((m) => { if (m.isMesh) m.userData.desk = true; });
   setTimeout(() => glbSwap(desk, 'desk', { len: 2.5, y: 0.1, keep: (c) => c === world.deskRing, onModel: () => setTimeout(() => { if (S && S.desk) { (world.desks2 || []).forEach((m) => scene.remove(m)); world.desks2 = []; placeDesk(); } }, 0) }), 0); // modelled in Blender; once it is in (it can take longer than dressDesks' retries on a phone), the chairs and monitors are set out per station and the extra desks re-cloned from it
   const dr = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.55, 40), new THREE.MeshBasicMaterial({ color: '#7ACB4E', transparent: true, opacity: 0.85 })); dr.rotation.x = -Math.PI / 2; dr.position.y = 0.14; dr.visible = false; desk.add(dr); world.deskRing = dr;
-  const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.02, 40), mat('#2BB5A6', { r: 1 })); rug.position.set(2.6, 0.13, 3.6); rug.receiveShadow = true; scene.add(rug);
+  // (the round teal rug that sat at the old default desk spot is gone: it stayed put when the desk moved and read as a stray, sideways disc)
   plant(6.1, 1.1, 1.1, '#FFFFFF'); plant(1.0, 6.0, 1, '#E9785F'); plant(2.6, 1.0, 0.9, '#FFD25E');
   buildCityDecor('london');
   buildAnnexLot();
@@ -864,7 +868,10 @@ function buildWorld() {
 const PROPS_ON = new URLSearchParams(location.search).get('props') !== '0';
 const PROP_CACHE = {};
 // models ship as binary GLB under models/glb/ (no base64 text to decode, a quarter lighter); the old base64 .js module is the fallback
+const PROPS_PX = !/[?&]px=0\b/.test(location.search); // objects use the rebuilt texture layouts (?px=0: the originals)
+const PX_REV = '2'; // bump when files in models/glb_px change, so browsers don't keep the old copy
 async function modelBin(path) {
+  if (PROPS_PX && path.startsWith('props/')) try { const mv = new URLSearchParams(location.search).get('mv'); const r = await fetch('models/glb_px/' + path + '.glb' + '?v=' + (mv || PX_REV)); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {} // objects with rebuilt texture layouts
   try { const r = await fetch('models/glb/' + path + '.glb'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
   const b64 = (await import('./models/' + path + '.js')).default, n = atob(b64), u = new Uint8Array(n.length); for (let i = 0; i < n.length; i++) u[i] = n.charCodeAt(i); return u;
 }
@@ -2963,7 +2970,7 @@ function addGag(av, prob, look) {
   if (prob === 'overthink') { const r = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 16), mat('#B57BE8', { e: '#B57BE8', ei: 0.6 })); r.rotation.x = Math.PI / 2; put(r, 0, top - 0.1, 0, gg); }
   if (prob === 'moving') { put(rbox(0.5, 0.38, 0.38, '#C9A06B', 0.03), 0, 1.0, 0.36, gg); if (av.userData.p.glb) av.userData.carry = { y: 1.0, z: 0.36 }; } // both hands hold it (carryPose in chars.js)
   const wantKid = look.kid || prob === 'toddler' || prob === 'schoolrun';
-  if (wantKid && av.userData.p.glb) { const kk = ['v25', 'v26', 'v27', 'v28'].filter((k) => CHAR.A.full[k]); if (kk.length) { const key = CHAR.A.full[look.kid] ? look.kid : kk[(look.vm || 'v').charCodeAt(2) % kk.length]; const kid = person({ vm: key }, 'visitor'); kid.position.set(0.6, 0, 0.15); av.add(kid); kid.traverse((m) => { if (m.isMesh) m.userData.owner = av; }); gg.userData.kid = kid; return gg; } }
+  if (wantKid && av.userData.p.glb) { const kk = kidKeys(); if (kk.length) { const key = CHAR.A.full[look.kid] ? look.kid : kk[(look.vm || 'v').charCodeAt(2) % kk.length]; const kid = person({ vm: key }, 'visitor'); kid.position.set(0.6, 0, 0.15); av.add(kid); kid.traverse((m) => { if (m.isMesh) m.userData.owner = av; }); gg.userData.kid = kid; return gg; } }
   if (wantKid) { const kid = person({ skin: look.skin, hair: crnd(HAIR.slice(0, 5)), style: crnd(['short', 'curly', 'bun']), shirt: crnd(SHIRTS), pants: '#5AB8F0', tall: 0.55, wide: 0.75, shoes: '#E9785F' }); kid.scale.setScalar(0.62); kid.position.set(0.55, 0, 0.1); av.add(kid); kid.traverse((m) => { if (m.isMesh) m.userData.owner = av; }); gg.userData.kid = kid; if (prob === 'schoolrun') put(rbox(0.3, 0.35, 0.15, '#E9785F', 0.05), 0, 0.95, -0.22, kid.userData.p.body); }
   return gg;
 }
@@ -3136,7 +3143,7 @@ function ixKidTick(v, kid, dt) {
 // a simple (non-animated) kid made while the kid models were still loading: swapped for a real one as soon as they are in
 function ixKidUpgrade(v) {
   const gg = v.gag, old = gg && gg.userData.kid; if (!old || old.userData.p.glb || !v.av.userData.p.glb) return;
-  const kk = ['v25', 'v26', 'v27', 'v28'].filter((k) => CHAR.A.full[k]); if (!kk.length) return;
+  const kk = kidKeys(); if (!kk.length) return;
   const key = v.look.kid && CHAR.A.full[v.look.kid] ? v.look.kid : kk[(v.look.vm || 'v').charCodeAt(2) % kk.length]; const kid = person({ vm: key }, 'visitor'); if (!kid.userData.p.glb) return;
   kid.position.set(0.6, 0, 0.15); v.av.add(kid); kid.traverse((m) => { if (m.isMesh) m.userData.owner = v.av; });
   const o = old.userData; if (o.ix) { const n = kid.userData; n.wp = o.wp; n.face = o.face; n.goal = o.goal; n.next = o.next; n.home = kid.position.clone(); if (o.blocks) o.blocks.visible = false; if (o.cush) o.cush.visible = false; if (o.goal) { n.ix = 'walk'; ixKidAnim(kid, 'walk'); } else ixKidAct(v, kid, o.ix); }
