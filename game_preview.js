@@ -4522,10 +4522,13 @@ function placeValid(p) {
   for (let x = q.x0 + 0.25; x < q.x1; x += 0.5) for (let z = q.z0 + 0.25; z < q.z1; z += 0.5) if (!buildable(x, z)) return false;
   const others = S.rooms.filter((r) => !p.edit || r.id !== p.edit.id);
   for (const o of others) { const b = roomRect(o); if (q.x0 < b.x1 - 0.01 && q.x1 > b.x0 + 0.01 && q.z0 < b.z1 - 0.01 && q.z1 > b.z0 + 0.01) return false; }
-  const all = others.concat([p]), blk = makeGrid(all), hub = { x: 3, z: 3 };
-  for (const r of all) if (!reach(blk, hub, doorPt(r, 0.35))) return false;
-  if (!reach(blk, hub, { x: 3, z: 9 })) return false;
-  { const before = lotAccess(makeGrid(others)), after = lotAccess(blk); if (before.some((ok, i) => ok && !after[i])) { p.lotBlock = true; return false; } p.lotBlock = false; } // never wall off a plot you can still buy or build on
+  // reachability is judged against the centre without this room: the new spot must not cut off a door (or the street) that can be reached now,
+  // and its own door must be reachable. A door that is already cut off (decor or a desk in front of it) no longer blocks every placement.
+  const all = others.concat([p]), blk = makeGrid(all), was = makeGrid(others), hub = { x: 3, z: 3 };
+  if (!reach(blk, hub, doorPt(p, 0.35))) return false;
+  for (const r of others) { const d = doorPt(r, 0.35); if (!reach(blk, hub, d) && reach(was, hub, d)) return false; }
+  if (!reach(blk, hub, { x: 3, z: 9 }) && reach(was, hub, { x: 3, z: 9 })) return false;
+  { const before = lotAccess(was), after = lotAccess(blk); if (before.some((ok, i) => ok && !after[i])) { p.lotBlock = true; return false; } p.lotBlock = false; } // never wall off a plot you can still buy or build on
   return true;
 }
 // for every lot the player doesn't own yet: can a builder still walk from the hall to its edge? (sampled every 0.5 m just outside it)
