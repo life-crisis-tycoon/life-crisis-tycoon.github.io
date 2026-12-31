@@ -5225,6 +5225,16 @@ function tickLoos(dt) {
       if (sp.lock && sp.lock.userData.on !== inside) { sp.lock.userData.on = inside; sp.lock.material = mat(inside ? '#D9534F' : '#4CB363', { e: inside ? '#D9534F' : '#4CB363', ei: 0.5 }); } } }
   for (let i = PAPERS.length - 1; i >= 0; i--) { const p = PAPERS[i]; p.t += dt / 0.6; const t = Math.min(1, p.t); p.m.position.set(p.a.x + (p.b.x - p.a.x) * t, 1.0 + Math.sin(t * Math.PI) * 0.35 - 0.55 * t, p.a.z + (p.b.z - p.a.z) * t); if (p.t >= 1) { scene.remove(p.m); PAPERS.splice(i, 1); } }
 }
+// first times in the first city: a small celebration for each early milestone, one at a time (old saves mark what they already did, silently)
+const FIRSTS = [['room', () => S.rooms.length >= 1], ['hire', () => S.staff.length >= 2], ['served', () => S.served >= 1], ['s10', () => S.served >= 10],
+  ['half', () => { const h = GOALS[0] && GOALS[0].parts.find((p) => p[0] === 'helped'); return S.stars === 0 && h && h[1] >= 40 && S.served >= Math.ceil(h[1] / 2); }], ['day', () => S.day >= 2], ['rent', () => S.day > RENT_EVERY]];
+let firstsCd = 0;
+function firstsTick(dt) {
+  if (!S || S.mode !== 'career' || (S.city || 'london') !== 'london') return;
+  if (!S.firsts) { S.firsts = {}; if (S.day > 1 || S.served > 0) for (const [k, ok] of FIRSTS) if (ok()) S.firsts[k] = 1; }
+  if ((firstsCd -= dt) > 0) return;
+  for (const [k, ok] of FIRSTS) if (!S.firsts[k] && ok()) { S.firsts[k] = 1; const h = GOALS[0] && GOALS[0].parts.find((p) => p[0] === 'helped'); toast(t('fst.' + k, { n: S.served, g: h ? h[1] : 100 }), 3400); try { AU.sfx('cash'); } catch (e) {} firstsCd = 4.5; return; }
+}
 function step(dt, now = performance.now(), rdt = dt) {
   tickLoos(dt);
   dayTick(dt); if (!inGame) return; if (!trainAsked && CHAR.status === 'ready') { trainAsked = true; trainClips(); } // extra Meshy clips (class, drink, till, pick up…) for every character probIntroTick(rdt); behTick(dt); laterTick(dt); caseTick(); tempTick(dt); quakeTick(dt); doomers = beh('slowdoom') ? R.visitors.filter((u) => DOOM.has(u.prob) && !u.cured && u.path && u.path.length) : [];
@@ -5242,7 +5252,7 @@ function step(dt, now = performance.now(), rdt = dt) {
     if (rs.data.role === 'maint' && !rs.onBreak && rs.at !== 'train' && rs.at !== 'heal') maintUpdate(rs, dt);
   }
   doorsUpdate(dt); staffCover(dt); mgrUpdate(dt); if (S.pepT > 0) S.pepT -= dt; if (S.pepCd > 0) S.pepCd -= dt;
-  pestUpdate(dt); vibeTick(dt); marksTick(dt); inspectorUpdate(dt); emergencyUpdate(dt); researchUpdate(dt); eventUpdate(dt); incTick(dt); discTick(); decorUpdate(dt); checkGoals(); epiTick(dt);
+  firstsTick(dt); pestUpdate(dt); vibeTick(dt); marksTick(dt); inspectorUpdate(dt); emergencyUpdate(dt); researchUpdate(dt); eventUpdate(dt); incTick(dt); discTick(); decorUpdate(dt); checkGoals(); epiTick(dt);
   saveT += rdt; if (saveT > 3) { saveT = 0; save(); }
 }
 const fpsW = { t: 0, n: 0, sum: 0, done: false };
