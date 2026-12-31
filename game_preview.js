@@ -1622,11 +1622,12 @@ function buildDayDoor(r, g, RS, H0, dp) {
   for (const sx of [-1, 1]) put(rbox(0.03, H, 0.04, fr, 0.008, fo), sx * W / 2, H / 2 + 0.1, 0, g);
   const head = put(rbox(W, 0.03, 0.04, fr, 0.008, fo), 0, DOOR_H + 0.1, 0, g);
   const top = new THREE.Mesh(new THREE.BoxGeometry(W, H - DOOR_H, 0.02), gm); top.position.y = DOOR_H + 0.1 + (H - DOOR_H) / 2; top.renderOrder = 2; g.add(top);
-  // the leaf reads as a pair of glass doors: two panes, a slim centre bar, two vertical pulls
-  const piv = grp(-DOOR_W / 2, 0, 0, g); piv.position.y = 0.1; const lw = DOOR_W - 0.02, lh = DOOR_H - 0.02;
-  const pane = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.02), gm); pane.position.set(lw / 2, lh / 2, 0); pane.renderOrder = 2; piv.add(pane);
-  for (const [w2, h2, x2, y2] of [[lw, 0.03, lw / 2, 0.015], [lw, 0.025, lw / 2, lh - 0.0125], [0.025, lh, 0.0125, lh / 2], [0.025, lh, lw - 0.0125, lh / 2], [0.03, lh, lw / 2, lh / 2]]) put(rbox(w2, h2, 0.03, fr, 0.006, fo), x2, y2, 0, piv);
-  for (const sx of [-1, 1]) for (const fz of [-1, 1]) put(rbox(0.022, 0.42, 0.022, '#5A5652', 0.008, { m: 0.5, r: 0.4 }), lw / 2 + sx * 0.08, 1.05, fz * 0.035, piv);
+  // automatic sliding doors: two glass leaves that part sideways into the wall when someone comes near (no swing to clip through people)
+  const lw = DOOR_W / 2 - 0.015, lh = DOOR_H - 0.02, leaves = [];
+  for (const sx of [-1, 1]) { const lf = grp(sx * (lw / 2 + 0.005), 0, 0, g); lf.position.y = 0.1; lf.userData.x0 = lf.position.x; lf.userData.sx = sx; leaves.push(lf);
+    const pane = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.02), gm); pane.position.set(0, lh / 2, 0); pane.renderOrder = 2; lf.add(pane);
+    for (const [w2, h2, x2, y2] of [[lw, 0.03, 0, 0.015], [lw, 0.025, 0, lh - 0.0125], [0.025, lh, -lw / 2 + 0.0125, lh / 2], [0.025, lh, lw / 2 - 0.0125, lh / 2]]) put(rbox(w2, h2, 0.03, fr, 0.006, fo), x2, y2, 0, lf);
+    for (const fz of [-1, 1]) put(rbox(0.022, 0.42, 0.022, '#5A5652', 0.008, { m: 0.5, r: 0.4 }), -sx * (lw / 2 - 0.09), 1.05, fz * 0.035, lf); }
   // physical sign on the glass right above the entrance: warm white panel, colour dot, the room's name in charcoal on both faces
   const name = rn(r.type), key = 'daySign|' + r.type;
   const tex = GC[key] || (GC[key] = canvasTex(1024, 192, (c, W2) => { const Hc = 192; c.fillStyle = '#FBF7F2'; c.fillRect(0, 0, W2, Hc); c.fillStyle = RS.wall || '#E8A5AD'; c.beginPath(); c.arc(84, Hc / 2, 30, 0, 6.3); c.fill();
@@ -1634,7 +1635,7 @@ function buildDayDoor(r, g, RS, H0, dp) {
   const sw = 2.6, sh = 0.48, sm = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6 }), sign = grp(0, 0, 0, g); sign.position.y = DOOR_H + 0.1 + 0.05 + sh / 2;
   put(rbox(sw + 0.04, sh + 0.04, 0.05, '#FBF7F2', 0.02, { r: 0.6 }), 0, 0, 0, sign);
   for (const fz of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), sm); pl.position.z = fz * 0.026; if (fz < 0) pl.rotation.y = Math.PI; sign.add(pl); }
-  const d = { g, leaves: [piv], top, head, x: dp.x, z: dp.z, open: 0, kit: false, sign };
+  const d = { g, leaves, slide: lw - 0.04, top, head, x: dp.x, z: dp.z, open: 0, kit: false, sign };
   (world.doors = (world.doors || []).filter((o) => o.g.parent && o.g.parent.parent)).push(d);
   return d;
 }
@@ -1739,7 +1740,8 @@ function doorsUpdate(dt) {
     if (!want && d.open > 0.12 && d.open * (1 - Math.min(1, dt * 4)) <= 0.12) AU.sfx('doorShut', hearVol(d) * 0.6);
     d.open += (want - d.open) * Math.min(1, dt * (want ? 9 : 4));
     const e = d.open * d.open * (3 - 2 * d.open);
-    d.leaves[0].rotation.y = e * 1.5; // swings into the room
+    if (d.slide) for (const lf of d.leaves) lf.position.x = lf.userData.x0 + lf.userData.sx * e * d.slide; // sliding pair parts sideways
+    else d.leaves[0].rotation.y = e * 1.5; // swings into the room
   }
 }
 // keep every piece of furniture inside the room: push it back from the walls (and the seats/spots that go with it)
