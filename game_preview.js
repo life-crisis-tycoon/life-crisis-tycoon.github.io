@@ -7,6 +7,7 @@ import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
 import { CHAR, loadCharacters, canGLB, makeGLBAvatar, updateCharacters, loadFull, slimTextures, MOBILE, trainClips } from './chars.js';
+CHAR.groundFix = !/[?&]ground=0\b/.test(location.search); // feet planted on the floor (chars.js plant)
 import { TV, t, tList, setLang, detectLang, getLang, LANGS, DICT } from './i18n.js';
 import { EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, EXTRA6, EXTRA7, EXTRA8, EXTRA9, EXTRA10, EXTRA11, EXTRA12, EXTRA13, EXTRA14, EXTRA15, EXTRA16, EXTRA17, EXTRA18, EXTRA19, EXTRA20, EXTRA21, EXTRA22, EXTRA23, EXTRA24, EXTRA25, EXTRA26, EXTRA27, EXTRA28, EXTRA29, EXTRA30, EXTRA31, EXTRA32, EXTRA33, EXTRA34, EXTRA35 } from './i18n_mgr.js';
 import { EPI } from './i18n_epi.js';
@@ -872,7 +873,7 @@ function buildWorld() {
   desk.traverse((m) => { if (m.isMesh) m.userData.desk = true; });
   setTimeout(() => glbSwap(desk, 'desk', { len: 2.5, y: 0.1, keep: (c) => c === world.deskRing, onModel: () => setTimeout(() => { if (S && S.desk) { (world.desks2 || []).forEach((m) => scene.remove(m)); world.desks2 = []; placeDesk(); } }, 0) }), 0); // modelled in Blender; once it is in (it can take longer than dressDesks' retries on a phone), the chairs and monitors are set out per station and the extra desks re-cloned from it
   const dr = new THREE.Mesh(new THREE.RingGeometry(1.35, 1.55, 40), new THREE.MeshBasicMaterial({ color: '#7ACB4E', transparent: true, opacity: 0.85 })); dr.rotation.x = -Math.PI / 2; dr.position.y = 0.14; dr.visible = false; desk.add(dr); world.deskRing = dr;
-  const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 0.02, 40), mat('#2BB5A6', { r: 1 })); rug.position.set(2.6, 0.13, 3.6); rug.receiveShadow = true; scene.add(rug);
+  // (the round teal rug that sat at the old default desk spot is gone: it stayed put when the desk moved and read as a stray, sideways disc)
   plant(6.1, 1.1, 1.1, '#FFFFFF'); plant(1.0, 6.0, 1, '#E9785F'); plant(2.6, 1.0, 0.9, '#FFD25E');
   buildCityDecor('london');
   buildAnnexLot();

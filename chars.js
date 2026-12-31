@@ -215,10 +215,11 @@ function fullAvatar(root, gltf, look, man) {
   const lazy = (st) => { if (!clipName[st] && has(st)) clipName[st] = st; /* a raw clip name (e.g. IdleMirror) works too */ if (acts[st] || !clipName[st]) return; let n = clipName[st]; if (look && look.male && has('M_' + n)) n = 'M_' + n; const c = gltf.animations.find((x) => x.name === n); if (!c) return; const a = mixer.clipAction(c); if (LOOP_ONCE.has(st)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } acts[st] = a; };
   const resolve = (st) => { if (alias[st]) return alias[st]; lazy(st); let s2 = st, n = 0; while (!acts[s2] && n++ < 5 && (s2 = FALLBACK[s2] || 'idle')) lazy(s2); s2 = st; n = 0; while (!acts[s2] && n++ < 5) s2 = FALLBACK[s2] || 'idle'; return alias[s2] || (acts[s2] ? s2 : null); };
   const nat = {}; for (const k of ['walk', '~walk']) if (acts[k]) { const n = natWalk(root, mixer, acts[k], bones); if (n) nat[k] = n; }
+  const gnd = CHAR.groundFix ? groundGaps(gltf, body, bones) : null;
   const anim = {
     root, mixer, state: null, speed: 1,
     set(st, timeScale = 1) { const r = resolve(st); if (!r) return; this.walking = !!nat[r]; this.speed = nat[r] ? timeScale * 2.3 / nat[r] : r === 'walk' ? timeScale * 1.6 : r === '~walk' ? timeScale * 1.45 : r === 'clean' ? 1.1 : 1; if (r === this.state) return; const next = acts[r], prev = this.state && acts[this.state]; next.reset(); if (!LOOP_ONCE.has(r)) next.time = Math.random() * next.getClip().duration; next.enabled = true; next.setEffectiveWeight(1); next.play(); if (prev) prev.crossFadeTo(next, man.fade || 0.25, false); this.state = r; },
-    update(dt) { mixer.timeScale = this.speed * (this.walking ? 1 : this.jit); mixer.update(dt); }, jit: 0.88 + Math.random() * 0.24, nat,
+    update(dt) { mixer.timeScale = this.speed * (this.walking ? 1 : this.jit); mixer.update(dt); if (gnd) plant(root, body, gnd, acts[this.state], dt); }, jit: 0.88 + Math.random() * 0.24, nat,
     stride() { return nat[resolve('walk')] || 0; }, // natural speed of the walk this character uses right now (styled or calm)
     calm() { for (const k of Object.keys(alias)) if (k !== 'angry') delete alias[k]; const st = this.state && this.state.replace('~', ''); if (st && this.state !== st) this.set(st); },
   };
@@ -227,6 +228,35 @@ function fullAvatar(root, gltf, look, man) {
   root.userData.p = { anim, body: dummy(), legs: [dummy(), dummy()], knees: [dummy(), dummy()], arms: [dummy(), dummy()], phone: { visible: false }, head: head || dummy(), sy: 1, glb: true };
   root.traverse((m) => { if (m.isMesh) m.userData.owner = root; });
   return root;
+}
+// Feet on the floor: each model's legs differ from the skeleton the shared clips were made on, so a standing or walking pose can leave
+// the soles a few cm above (floating) or below the floor. Measure, once per model, how high the ankle and toe joints sit above the sole
+// in the rest pose; then every frame lift or lower the body so the lowest foot touches the floor. Seated / lying clips are left alone.
+const NO_PLANT = /Sit|Lie|Sleep|Bed|Kneel|Squat|Lay|Yoga|Crawl|Floor/i;
+function groundGaps(gltf, body, bones) {
+  if (gltf.userData.gnd !== undefined) return gltf.userData.gnd ? Object.assign({}, gltf.userData.gnd, { y: 0 }) : null;
+  const pick = (re) => Object.values(bones).find((b) => re.test(b.name));
+  const fl = bones.LeftFoot || pick(/left.*foot/i), fr = bones.RightFoot || pick(/right.*foot/i), tl = bones.LeftToeBase || pick(/left.*toe/i), tr = bones.RightToeBase || pick(/right.*toe/i);
+  if (!fl || !fr) { gltf.userData.gnd = null; return null; }
+  body.updateMatrixWorld(true); const v = new THREE.Vector3(), inv = new THREE.Matrix4().copy(body.matrixWorld).invert(); let minY = Infinity;
+  body.traverse((m) => { if (!m.isSkinnedMesh) return; const n = m.geometry.attributes.position.count, st = Math.max(1, Math.floor(n / 4000)); for (let i = 0; i < n; i += st) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld).applyMatrix4(inv); if (v.y < minY) minY = v.y; } });
+  const ly = (b) => b ? (b.getWorldPosition(v), v.applyMatrix4(inv), v.y) : null;
+  const g = { fl, fr, tl, tr, foot: (ly(fl) + ly(fr)) / 2 - minY, toe: tl && tr ? (ly(tl) + ly(tr)) / 2 - minY : null };
+  if (!isFinite(minY) || g.foot <= 0 || g.foot > 0.4) { gltf.userData.gnd = null; return null; }
+  gltf.userData.gnd = { foot: g.foot, toe: g.toe }; return Object.assign(g, { y: 0 });
+}
+const _gv = new THREE.Vector3();
+function plant(root, body, g, act, dt) {
+  if (!g.fl) { const bones = boneMap(body); const pick = (re) => Object.values(bones).find((b) => re.test(b.name)); g.fl = bones.LeftFoot || pick(/left.*foot/i); g.fr = bones.RightFoot || pick(/right.*foot/i); g.tl = bones.LeftToeBase || pick(/left.*toe/i); g.tr = bones.RightToeBase || pick(/right.*toe/i); if (!g.fl || !g.fr) { g.foot = 0; return; } }
+  const clip = act && act.getClip().name || '';
+  let want = 0;
+  if (g.foot && !NO_PLANT.test(clip) && !root.userData.sleep && !root.userData.noPlant) {
+    root.updateMatrixWorld(true);
+    const y = (b) => { b.getWorldPosition(_gv); root.worldToLocal(_gv); return _gv.y; };
+    let low = Math.min(y(g.fl), y(g.fr)) - g.foot; if (g.toe != null && g.tl && g.tr) low = Math.min(low, Math.min(y(g.tl), y(g.tr)) - g.toe);
+    want = body.position.y - low; if (Math.abs(want) > 0.25) want = 0; // something unusual (a pose we don't know): don't fight it
+  }
+  const k = 1 - Math.exp(-dt * 12); body.position.y += (want - body.position.y) * k;
 }
 export function updateCharacters(dt, held) {
   for (const a of CHAR.active) { if (!a.root.parent) { CHAR.active.delete(a); continue; } const ud = a.root.userData;
