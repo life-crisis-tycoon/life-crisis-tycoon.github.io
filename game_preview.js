@@ -885,8 +885,9 @@ const PROPS_ON = new URLSearchParams(location.search).get('props') !== '0';
 const PROP_CACHE = {};
 // models ship as binary GLB under models/glb/ (no base64 text to decode, a quarter lighter); the old base64 .js module is the fallback
 const PROPS_PX = !/[?&]px=0\b/.test(location.search); // objects use the rebuilt texture layouts (?px=0: the originals)
+const PX_REV = '2'; // bump when files in models/glb_px change, so browsers don't keep the old copy
 async function modelBin(path) {
-  if (PROPS_PX && path.startsWith('props/')) try { const mv = new URLSearchParams(location.search).get('mv'); const r = await fetch('models/glb_px/' + path + '.glb' + (mv ? '?v=' + mv : '')); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {} // objects with rebuilt texture layouts
+  if (PROPS_PX && path.startsWith('props/')) try { const mv = new URLSearchParams(location.search).get('mv'); const r = await fetch('models/glb_px/' + path + '.glb' + '?v=' + (mv || PX_REV)); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {} // objects with rebuilt texture layouts
   try { const r = await fetch('models/glb/' + path + '.glb'); if (r.ok) return new Uint8Array(await r.arrayBuffer()); } catch (e) {}
   const b64 = (await import('./models/' + path + '.js')).default, n = atob(b64), u = new Uint8Array(n.length); for (let i = 0; i < n.length; i++) u[i] = n.charCodeAt(i); return u;
 }
