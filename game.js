@@ -391,9 +391,20 @@ const VIS_POOL = {
   saopaulo: { v09: 5, v24: 5, v23: 3, v03: 3, v04: 3, v12: 3, v02: 3, v01: 2, v11: 2, v07: 1, v10: 1, v25: 1, v26: 1, v27: 1, v41: 5, v43: 5, v45: 4 },
 };
 const visPool = (c) => VIS_POOL[c || (S && S.city) || 'london'] || VIS_POOL.london;
-function pickVis(kid, noChair) {
+// each visitor's age group (y young · a adult · s senior; kids are flagged in VIS): a problem favours the people it fits (a school run: parents,
+// rather than grandparents; Topper Pressure: the young) without ever ruling anyone out, so there's still the odd surprise
+const VIS_AGE = { v01: 'y', v02: 'a', v03: 'a', v04: 's', v05: 'y', v06: 'a', v07: 'a', v08: 'y', v09: 'a', v10: 'a', v11: 's', v12: 'a', v13: 'a', v14: 'a', v15: 'y', v16: 's', v17: 'a', v18: 's', v19: 'y', v20: 'a', v21: 'y', v22: 'y', v23: 's', v24: 'y',
+  v30: 'a', v31: 's', v32: 'a', v33: 'a', v34: 'a', v35: 'a', v36: 's', v37: 'y', v39: 'a', v40: 'y', v41: 'a', v42: 'a', v43: 'a', v44: 'a', v45: 's', v46: 'y', v47: 's', v48: 's', v49: 's', v50: 'a', v51: 'y', v52: 'a', v53: 'a', v54: 'a' };
+const PROB_AGE = {};
+for (const k of ['doom', 'group', 'ghosted', 'apps', 'swipe', 'filter', 'beauty', 'botoxfomo', 'firstjob', 'quitall', 'quarter', 'situation', 'topper', 'hagwon', 'sharmaji', 'aunty', 'roomie', 'screeneyes', 'mercury', 'impostor']) PROB_AGE[k] = 'y';
+for (const k of ['rent', 'subs', 'flat', 'boss', 'ladder', 'moving', 'newcity', 'hoesik', 'overtime', 'nunchi', 'commute', 'hustle', 'fuel', 'goslow', 'paperwork', 'rentshock', 'grind', 'networking', 'ahorita', 'burn', 'sunday', 'thirty', 'wedding', 'train']) PROB_AGE[k] = 'a';
+for (const k of ['lonely', 'backpain', 'novela', 'saudade', 'gloom']) PROB_AGE[k] = 's';
+for (const k of ['toddler', 'schoolrun', 'tablet', 'homework', 'sugar']) PROB_AGE[k] = 'f'; // parents of young children: a grandparent on the school run stays a rare surprise
+const AGE_FIT = { f: { y: 0.6, a: 2.5, s: 0.1 }, y: { y: 3, a: 1, s: 0.25 }, a: { y: 0.7, a: 2.5, s: 0.5 }, s: { y: 0.3, a: 1, s: 3 } };
+function pickVis(kid, noChair, prob) {
   const P = visPool(), ks = Object.keys(P).filter((k) => !!VIS[k].kid === !!kid && !(noChair && VIS[k].chair)); if (!ks.length) return null;
-  let r = RNG() * ks.reduce((a, k) => a + P[k], 0); for (const k of ks) { r -= P[k]; if (r <= 0) return k; } return ks[ks.length - 1];
+  const fit = !kid && prob && AGE_FIT[PROB_AGE[prob]], w = (k) => P[k] * (fit && VIS_AGE[k] ? fit[VIS_AGE[k]] : 1);
+  let r = RNG() * ks.reduce((a, k) => a + w(k), 0); for (const k of ks) { r -= w(k); if (r <= 0) return k; } return ks[ks.length - 1];
 }
 // children who come along with a family: the city's own kids first (Cairo and Mexico City have theirs), else the shared ones
 const kidKeys = () => { const own = Object.keys(visPool()).filter((k) => VIS[k] && VIS[k].kid && CHAR.A.full[k]); return own.length ? own : ['v25', 'v26', 'v27', 'v28'].filter((k) => CHAR.A.full[k]); };
@@ -803,9 +814,11 @@ function lotParkLondon(L, i, g) {
   for (const [bx, bz, r] of [[fx + sgn * (fr + 1.5), fz, sgn > 0 ? -Math.PI / 2 : Math.PI / 2], [fx, fz + fr + 1.2, Math.PI]]) { const bg = grp(bx, bz, r, g); put(rbox(1.4, 0.08, 0.4, '#B5793A', 0.03), 0, 0.2, 0, bg); glbSwap(bg, 'bench', { len: 1.4, y: Y }); }
   for (const [lx, lz] of [[cx + sgn * 1.1, L[3] - 0.9], [fx + sgn * (fr + 1.1), fz - fr - 0.6]]) { const lg = grp(lx, lz, 0, g); put(cyl(0.05, 0.06, 2.2, '#2E3238'), 0, Y + 1.1, 0, lg); glbSwap(lg, 'lamp', { h: 2.4, y: Y }); }
   // groves of mixed trees on the edges away from the path, bushes under them
-  const sp = ['pt_oak', 'pt_lime', 'pt_oak', 'pt_fir', 'pt_cherry', 'pt_lime'], H0 = { pt_oak: 4.6, pt_lime: 5.2, pt_cherry: 3.9, pt_fir: 5.0 }, M = 1.9; // crowns stay inside the lot: away from walls and hedges
+  const sp = ['pt_oak', 'pt_lime', 'pt_oak', 'pt_fir', 'pt_cherry', 'pt_lime'], H0 = { pt_oak: 4.6, pt_lime: 5.2, pt_cherry: 3.9, pt_fir: 5.0, tree: 4.4 }, M = 1.9; // crowns stay inside the lot: away from walls and hedges
   const spots = [[ox + sgn * 1.5, L[2] + 1.6], [ox + sgn * 2.9, L[2] + 1.3], [ox + sgn * 1.4, L[2] + 3.0], [sx - sgn * 1.5, L[2] + 1.5], [ox + sgn * 1.3, L[3] - 2.0], [sx - sgn * 1.4, L[3] - 2.1]];
-  spots.forEach(([tx0, tz0], k) => { if (k >= 4 && d < 9) return; const tx = Math.min(L[1] - M, Math.max(L[0] + M, tx0)), tz = Math.min(L[3] - M, Math.max(L[2] + M, tz0)); const n = sp[(k + i) % sp.length], tg = grp(tx + (rr() - 0.5) * 0.3, tz + (rr() - 0.5) * 0.3, rr() * 6, g); put(sph(1.0, '#4E9E44'), 0, 2, 0, tg); glbSwap(tg, n, { h: H0[n] * (0.82 + rr() * 0.36), y: Y });
+  spots.forEach(([tx0, tz0], k) => { if (k >= 4 && d < 9) return; const tx = Math.min(L[1] - M, Math.max(L[0] + M, tx0)), tz = Math.min(L[3] - M, Math.max(L[2] + M, tz0)); const n = sp[(k + i) % sp.length], tg = grp(tx + (rr() - 0.5) * 0.3, tz + (rr() - 0.5) * 0.3, rr() * 6, g);
+    if (LOOK_DAY) { const ts = 1.05 + rr() * 0.3, tc = n === 'pt_cherry' ? '#F4A7C3' : n === 'pt_fir' ? '#4F9A5A' : '#62A85A'; put(cyl(0.18 * ts, 0.24 * ts, 1.8 * ts, '#7A5A3A'), 0, Y + 0.9 * ts, 0, tg); put(sph(1.15 * ts, tc, { r: 0.85 }), 0, Y + 2.2 * ts, 0, tg); put(sph(0.8 * ts, tc, { r: 0.85 }), 0.65 * ts, Y + 1.85 * ts, 0.35 * ts, tg); put(sph(0.75 * ts, tc, { r: 0.85 }), -0.6 * ts, Y + 1.9 * ts, -0.3 * ts, tg); } // daylight look: clean rounded crowns like the street trees
+    else { put(sph(1.0, '#4E9E44'), 0, 2, 0, tg); glbSwap(tg, n, { h: H0[n] * (0.82 + rr() * 0.36), y: Y }); }
     if (rr() < 0.6) { const b = grp(tx + 0.9 * (rr() - 0.5), tz + 0.9, rr() * 6, g); glbSwap(b, 'lon_bush', { h: 0.7 + rr() * 0.3, y: Y }); } });
 }
 function lotGarden(L, i, g, c = 'london') {
@@ -1082,7 +1095,7 @@ function cityWalker(cb) {
 function buildCityDecor(kind) {
   if (cityScene === kind) { buildShell(kind); buildAnnexLot(kind); return; } cityScene = kind;
   if (world.cityG) scene.remove(world.cityG); const cg = new THREE.Group(); scene.add(cg); world.cityG = cg;
-  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, lonNew: true, lgNew: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
+  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, lonNew: true, roundTrees: LOOK_DAY, day: LOOK_DAY, lgNew: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
   const GR = CITY_GRADE[kind]; scene.background = new THREE.Color(GR ? GR.sky : res.bg); const L = GR ? GR.light : CITY_LIGHT[kind] || CITY_LIGHT._; // preview: London lit like the reference painting (clear, bright, lavender sky)
   world.ground.material = mat('#FFFFFF', { r: L.wet ? 0.38 : 0.9, map: groundTex(kind) || tileTex(res.ground[0], res.ground[1], [36, 36]), mapK: 'g' + kind });
   canvas.style.filter = GR ? GR.filter : ''; // preview: the toy-like punch of the London reference painting
@@ -2959,9 +2972,9 @@ function spawnVisitor(prob, em, vip, look0) {
   if (!prob && unlocked('lab') && S.mode === 'career' && RNG() < 0.12) prob = rnd(Object.keys(PROBLEMS).filter((k) => PROBLEMS[k].myst && unlocked(PROBLEMS[k].room)));
   const cityOk = (k) => (!PROBLEMS[k].city || PROBLEMS[k].city === (S.city || 'london')) && lvlOk(k);
   if (!prob) { const pool = Object.keys(PROBLEMS).filter((k) => !PROBLEMS[k].myst && !PROBLEMS[k].fam && !PROBLEMS[k].epi && cityOk(k) && unlocked(PROBLEMS[k].room) && !isNewK(k)); const w = pool.map((k) => (hasRoom(PROBLEMS[k].room) ? 3 : 1) * (PROBLEMS[k].city ? (cityOf().sig === k ? 4 : 2) : 1)); let r = RNG() * w.reduce((a, b) => a + b, 0); prob = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { prob = pool[i]; break; } } }
-  const vm = look0 ? null : vip && VIS.sp_influencer ? 'sp_influencer' : pickVis(spawnKid, PROBLEMS[prob] && PROBLEMS[prob].room === 'nap'); // the influencer has her own model
+  const vm = look0 ? null : vip && VIS.sp_influencer ? 'sp_influencer' : pickVis(spawnKid, PROBLEMS[prob] && PROBLEMS[prob].room === 'nap', prob); // the influencer has her own model
   const look = look0 || { vm, kid: famNext || ['toddler', 'schoolrun', 'tablet', 'homework', 'sugar'].includes(prob) ? pickVis(true) || 'v25' : null, skin: rnd(SKIN), hair: rnd(HAIR), style: rnd(STYLES), shirt: rnd(SHIRTS), pants: rnd(['#3B4A6B', '#2F3A52', '#5E6B3A', '#7A5A3A', '#2A2A2E', '#8A9AB0']), tall: 0.85 + RNG() * 0.35, wide: 0.85 + RNG() * 0.4, glasses: RNG() < 0.25, nose: RNG() < 0.5, shoes: rnd(['#2A2A2E', '#F4EFE6', '#E9785F']) };
-  if (look0 && !look0.vm) look0.vm = pickVis(false, PROBLEMS[prob] && PROBLEMS[prob].room === 'nap'); // visitors from older saves
+  if (look0 && !look0.vm) look0.vm = pickVis(false, PROBLEMS[prob] && PROBLEMS[prob].room === 'nap', prob); // visitors from older saves
   if (look.vm && VIS[look.vm]) { look.tall = VIS[look.vm].h / 1.75; look.wide = 1; look.male = VIS_MALE.has(look.vm); look.style2 = styleFor(prob); }
   if (look.vm && !CHAR.A.full[look.vm]) loadFull(look.vm);
   const av = person(look, 'visitor'); av.position.set(1 + Math.random() * 4, 0.1, 12.2); scene.add(av); av.userData.p.waitPose = RNG() < 0.55 ? 'phone' : 'idle';
