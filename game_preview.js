@@ -9,9 +9,9 @@ import { batchNode } from './batch.js';
 import { CHAR, loadCharacters, canGLB, makeGLBAvatar, updateCharacters, loadFull, slimTextures, MOBILE, trainClips } from './chars.js';
 CHAR.groundFix = !/[?&]ground=0\b/.test(location.search); // feet planted on the floor (chars.js plant)
 import { TV, t, tList, setLang, detectLang, getLang, LANGS, DICT } from './i18n.js';
-import { EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, EXTRA6, EXTRA7, EXTRA8, EXTRA9, EXTRA10, EXTRA11, EXTRA12, EXTRA13, EXTRA14, EXTRA15, EXTRA16, EXTRA17, EXTRA18, EXTRA19, EXTRA20, EXTRA21, EXTRA22, EXTRA23, EXTRA24, EXTRA25, EXTRA26, EXTRA27, EXTRA28, EXTRA29, EXTRA30, EXTRA31, EXTRA32, EXTRA33, EXTRA34, EXTRA35 } from './i18n_mgr.js';
+import { EXTRA, EXTRA2, EXTRA3, EXTRA4, EXTRA5, EXTRA6, EXTRA7, EXTRA8, EXTRA9, EXTRA10, EXTRA11, EXTRA12, EXTRA13, EXTRA14, EXTRA15, EXTRA16, EXTRA17, EXTRA18, EXTRA19, EXTRA20, EXTRA21, EXTRA22, EXTRA23, EXTRA24, EXTRA25, EXTRA26, EXTRA27, EXTRA28, EXTRA29, EXTRA30, EXTRA31, EXTRA32, EXTRA33, EXTRA34, EXTRA35, EXTRA36 } from './i18n_mgr.js';
 import { EPI } from './i18n_epi.js';
-for (const l in EXTRA) Object.assign(DICT[l], EXTRA[l], EXTRA2[l], EXTRA3[l], EXTRA4[l], EXTRA5[l], EXTRA6[l], EXTRA7[l], EXTRA8[l], EXTRA9[l], EXTRA10[l], EXTRA11[l], EXTRA12[l], EXTRA13[l], EXTRA14[l], EXTRA15[l], EXTRA16[l], EXTRA17[l], EXTRA18[l], EXTRA19[l], EXTRA20[l], EXTRA21[l], EXTRA22[l], EXTRA23[l], EXTRA24[l], EXTRA25[l], EXTRA26[l], EXTRA27[l], EXTRA28[l], EXTRA29[l], EXTRA30[l], EXTRA31[l], EXTRA32[l], EXTRA33[l], EXTRA34[l], EXTRA35[l]);
+for (const l in EXTRA) Object.assign(DICT[l], EXTRA[l], EXTRA2[l], EXTRA3[l], EXTRA4[l], EXTRA5[l], EXTRA6[l], EXTRA7[l], EXTRA8[l], EXTRA9[l], EXTRA10[l], EXTRA11[l], EXTRA12[l], EXTRA13[l], EXTRA14[l], EXTRA15[l], EXTRA16[l], EXTRA17[l], EXTRA18[l], EXTRA19[l], EXTRA20[l], EXTRA21[l], EXTRA22[l], EXTRA23[l], EXTRA24[l], EXTRA25[l], EXTRA26[l], EXTRA27[l], EXTRA28[l], EXTRA29[l], EXTRA30[l], EXTRA31[l], EXTRA32[l], EXTRA33[l], EXTRA34[l], EXTRA35[l], EXTRA36[l]);
 for (const l in EPI) if (DICT[l]) Object.assign(DICT[l], EPI[l]);
 const AU = makeAudio();
 
@@ -95,6 +95,86 @@ const TRAITS = [
   { n: 'Replies in Voice Notes', t: 'bad', speed: 0.85 }, { n: 'Quiet Quitter', t: 'bad', speed: 0.8 }, { n: 'Always on LinkedIn', t: 'bad', wageUp: 1.1 },
   { n: 'Gym Rat', t: 'fun' }, { n: 'Plant Parent', t: 'fun' }, { n: 'Main Character', t: 'fun' }, { n: 'Astrology Fan', t: 'fun' },
 ];
+// Staff (2026-12-31): the old traits above are only read to convert old saves. Each employee now has ONE strength (an effect the game uses,
+// including when it picks who works where), ONE quirk (personality only, a little bubble now and then) and experience per room type:
+// bronze / silver / gold badges after BADGE_AT sessions there, +10 / +20 / +30 % speed in that room. Veterans can follow you to a new city.
+const CARE = ['coach', 'guide', 'therapist', 'pharmacist'], ALLR = ['host', 'coach', 'guide', 'maint', 'researcher', 'pharmacist', 'therapist', 'trainer'];
+const STRENGTHS = {
+  calm: { e: '🕊️', roles: ['host', ...CARE] }, // visitors waiting near them lose patience 30 % slower
+  bedside: { e: '💛', roles: CARE }, // visitors they treat leave happier
+  seller: { e: '💰', roles: ['host', ...CARE] }, // what visitors pay them +15 % (treatments; the café when a host runs it)
+  fast: { e: '📚', roles: ['host', ...CARE] }, // experience counts double
+  steady: { e: '🧊', roles: ALLR }, // tires 30 % slower, events never slow them down
+  handy: { e: '🔧', roles: ['maint'] }, // cleans and repairs 40 % faster
+  sharp: { e: '🔬', roles: ['researcher'] }, // research 25 % faster
+  mentor: { e: '🧑‍🏫', roles: ['trainer'] }, // their courses finish 30 % sooner
+};
+const QUIRKS = { hum: '🎵', plants: '🪴', stretch: '🙆', shades: '🕶️', jokes: '😂', snack: '🍪', knit: '🧶', memes: '📱', poetry: '📖', mugs: '☕', dance: '💃', astro: '♈' };
+const QUIRK_KEYS = Object.keys(QUIRKS), BADGE_AT = [15, 45, 100], BADGE_E = ['', '🥉', '🥈', '🥇'];
+const strPool = (role) => Object.keys(STRENGTHS).filter((k) => STRENGTHS[k].roles.includes(role));
+const strOf = (d) => (d && d.str) || null;
+const hashS = (x) => { let h = 7; for (const c of String(x)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+const xpOf = (d, type) => ((d && d.xp && d.xp[type]) || 0);
+const badgeOf = (d, type) => { const n = xpOf(d, type); return n >= BADGE_AT[2] ? 3 : n >= BADGE_AT[1] ? 2 : n >= BADGE_AT[0] ? 1 : 0; };
+const xpF = (d, type) => 1 + 0.1 * badgeOf(d, type);
+const placeN = (type) => (type === 'desk' ? t('st.desk') : rn(type));
+const placeE = (type) => (type === 'desk' ? '🛎️' : (ROOMS[type] && ROOMS[type].e) || '');
+function migrateStaff(d) { // old saves: the same person always gets the same strength and quirk, taken from their old traits where one fits
+  if (!d.xp || typeof d.xp !== 'object') d.xp = {};
+  const pool = strPool(d.role), old = d.traits || [];
+  if (!d.str || !STRENGTHS[d.str] || !STRENGTHS[d.str].roles.includes(d.role)) {
+    const m = { 'Calm Voice': 'calm', 'Has a Dog': 'bedside', 'Spreadsheet Wizard': 'fast', 'Actually Reads Emails': 'seller', 'Gym Rat': 'steady' };
+    const hit = old.map((n) => m[n]).find((k) => k && pool.includes(k));
+    d.str = hit || pool[hashS(d.name + '|' + d.id) % pool.length] || 'steady';
+  }
+  if (!d.quirk || !QUIRKS[d.quirk]) { const m = { 'Gym Rat': 'stretch', 'Plant Parent': 'plants', 'Main Character': 'shades', 'Astrology Fan': 'astro' }; const hit = old.map((n) => m[n]).find(Boolean); d.quirk = hit || QUIRK_KEYS[hashS(d.name) % QUIRK_KEYS.length]; }
+  return d;
+}
+function gainXp(rs, type) { // one finished session (or check-in at the desk) = one point of experience there
+  const d = rs && rs.data; if (!d) return; if (!d.xp || typeof d.xp !== 'object') d.xp = {};
+  const b0 = badgeOf(d, type); d.xp[type] = xpOf(d, type) + (strOf(d) === 'fast' ? 2 : 1); const b1 = badgeOf(d, type);
+  if (b1 > b0) { const e = BADGE_E[b1], first = (d.name || '').split(' ')[0];
+    floatAt(rs.av.position, e + ' ' + placeE(type)); AU.sfx('star');
+    toast(e + ' ' + t('badge.toast', { name: first, badge: t('badge.' + b1), room: placeN(type) }), 2800);
+    chat(d.name + ' · ' + roleN(d.role), t('badge.chat', { badge: e, room: placeN(type) }), e, { fun: true }); save(); }
+}
+const topBadge = (d) => { let best = 0; for (const k in (d.xp || {})) best = Math.max(best, badgeOf(d, k)); return best ? ' ' + BADGE_E[best] : ''; };
+function staffChips(d, full) {
+  const k = STRENGTHS[strOf(d)] ? strOf(d) : null, q = QUIRKS[d.quirk] ? d.quirk : null;
+  let h = k ? `<span class="tr good">${STRENGTHS[k].e} ${t('str.' + k)}</span>` : '';
+  if (q) h += `<span class="tr fun">${QUIRKS[q]} ${t('q.' + q)}</span>`;
+  if (k) h += `<div style="font-size:12.5px;font-weight:700;color:var(--muted);margin-top:4px">${t('str.' + k + 'D')}</div>`;
+  if (full) { const rows = Object.keys(d.xp || {}).filter((ty) => badgeOf(d, ty) > 0).sort((a, b) => badgeOf(d, b) - badgeOf(d, a));
+    h += `<div style="font-size:12.5px;font-weight:800;margin-top:6px">${t('st.badges')}: ${rows.length ? rows.map((ty) => `<span style="white-space:nowrap;margin-right:8px">${BADGE_E[badgeOf(d, ty)]} ${placeE(ty)} ${placeN(ty)}</span>`).join('') : `<span style="color:var(--muted)">${t('st.noBadge')}</span>`}</div>`; }
+  return h;
+}
+function bestFree(room) { // who goes into a room that needs someone: the free person of that job with the most experience there
+  const role = ROOMS[room.type].role; let b = null, bs = -1;
+  for (const rs of R.staff) if (rs.data.role === role && (rs.at == null || rs.at === 'idle') && !rs.data.train) { const sc = xpOf(rs.data, room.type) + (strOf(rs.data) === 'fast' ? 0.5 : 0); if (sc > bs) { bs = sc; b = rs; } }
+  return b;
+}
+function offerVets(prev, ps) { // a brand-new city: up to 3 staff from the last city can come along (copied: they stay there too)
+  if (!ps || !Array.isArray(ps.staff) || !ps.staff.length || S.mode !== 'career') return;
+  if ($('modal').classList.contains('on')) { setTimeout(() => offerVets(prev, ps), 1200); return; }
+  const list = ps.staff.slice().sort((a, b) => (b.skill - a.skill) || (Object.values(b.xp || {}).reduce((x, y) => x + y, 0) - Object.values(a.xp || {}).reduce((x, y) => x + y, 0)));
+  const pick = new Set();
+  const draw = () => {
+    modal(`<div style="font-size:40px">🧳</div><h2>${t('vet.title')}</h2><p>${t('vet.p', { city: t('city.' + prev) })}</p>
+      <div style="max-height:46vh;overflow:auto;text-align:left">${list.map((d, i) => { migrateStaff(d); const on = pick.has(i);
+        return `<div data-vet="${i}" class="w" style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:14px;margin-bottom:8px;cursor:pointer;border:2.5px solid ${on ? '#2E9E5B' : 'transparent'}">
+          <img src="${portrait(d)}" alt="" style="width:44px;height:44px;border-radius:22px;flex:none;background:#E3ECF5"><div style="flex:1;min-width:0"><b>${d.name}${topBadge(d)}</b>
+          <div style="font-size:12.5px;font-weight:700;color:var(--muted)">${roleN(d.role)} · ${'★'.repeat(d.skill)} · ${STRENGTHS[d.str].e} ${t('str.' + d.str)}</div></div><div style="font-size:22px">${on ? '✅' : '⬜'}</div></div>`; }).join('')}</div>
+      <button class="btn g" id="vGo" style="width:100%;margin-top:6px" ${pick.size ? '' : 'disabled'}>${t('vet.go', { n: pick.size })}</button>
+      <button class="btn w" id="vSkip" style="width:100%;margin-top:8px">${t('vet.skip')}</button>`);
+    $('modalBox').querySelectorAll('[data-vet]').forEach((el) => el.onclick = () => { const i = +el.dataset.vet; if (pick.has(i)) pick.delete(i); else if (pick.size < 3) pick.add(i); else toast(t('vet.max')); draw(); });
+    $('vSkip').onclick = () => closeModal();
+    $('vGo').onclick = () => { if (!pick.size) return; closeModal();
+      for (const i of pick) { const c = JSON.parse(JSON.stringify(list[i])); c.id = S.nextId++; c.energy = 1; for (const k of ['train', 'awayT', 'sadT', 'sick', 'grumpy', 'wfh', 'epi', 'virus', 'grumpyT']) delete c[k]; migrateStaff(c); S.staff.push(c); spawnStaffAvatar(c);
+        chat(c.name + ' · ' + roleN(c.role), t('vet.hello', { city: t('city.' + prev) }), '🧳', { fun: true }); }
+      assignStaff(); toast('🧳 ' + t('vet.joined', { n: pick.size, city: t('city.' + prev) }), 3000); save(); };
+  };
+  draw();
+}
 const PROJECTS = { nap: { cost: 120, e: '😴' }, mute: { cost: 120, e: '🔇' }, sheet: { cost: 120, e: '📊' }, bins: { cost: 90, e: '🗑️' }, oat: { cost: 80, e: '🥛' }, rent: { cost: 1e9, e: '🏠' } };
 for (const k of ['quarter', 'thirty', 'situation', 'mercury']) PROJECTS['m_' + k] = { cost: 100, e: '❓', myst: k };
 const EMERGENCIES = { subway: { room: 'yoga', probs: ['grind'], city: 'newyork' }, replica: { room: 'therapy', probs: ['quake'], city: 'mexico' }, stamps: { room: 'ahwa', probs: ['paperwork'], city: 'cairo' }, weddingseason: { room: 'wedding', probs: ['wedding'], city: 'mumbai' }, crunch: { room: 'jjim', probs: ['overtime'], city: 'seoul' }, gridlock: { room: 'nap', probs: ['commute'], city: 'saopaulo' }, blackout: { room: 'garage', probs: ['hustle', 'fuel'], city: 'lagos' }, valentine: { room: 'social', probs: ['ghosted', 'apps', 'lonely'] }, rentriot: { room: 'budget', probs: ['rent', 'flat', 'subs'] }, strike: { room: 'nap', probs: ['sunday', 'burn', 'gloom'], city: 'london' }, layoff: { room: 'career', probs: ['boss', 'ladder'] }, bills: { room: 'budget', probs: ['rent', 'subs', 'flat'] },
@@ -175,7 +255,7 @@ function newState() {
     rooms: [], staff: [], chat: [], unread: 0, nextId: 1, rainy: false,
     research: { done: [], active: null, pts: 0 }, nextInspect: 3, inspectAt: -1, nextEm: 2, emAt: -1, em: null, qt: QUICK_LEN, pepT: 0, pepCd: 0, tut: -1, tips: {}, desk: { x: 4.6, z: 2.8, r: 0 } }; // against the back wall, facing the entrance; the waiting sofa is beside it, not behind it
 }
-function save() { if (!S || S.mode !== 'career') return; try { if (inGame) S.vis = R.visitors.filter((v) => !['exit', 'angry', 'toShop', 'shopping', 'toLine', 'line'].includes(v.state)).map(snapVisitor); localStorage.setItem(saveKey(S.city), JSON.stringify(S)); const p = profile(); p.last = S.city || 'london'; p.stars = p.stars || {}; p.stars[S.city || 'london'] = Math.max(p.stars[S.city || 'london'] || 0, S.stars); localStorage.setItem('ahq_profile', JSON.stringify(p)); } catch (e) {} }
+function save() { if (!S || S.mode !== 'career') return; try { if (inGame) S.vis = R.visitors.filter((v) => !['exit', 'angry', 'toShop', 'shopping', 'toLine', 'line'].includes(v.state)).map(snapVisitor); localStorage.setItem(saveKey(S.city), JSON.stringify(S)); const p = profile(); p.last = S.city || 'london'; p.prevCity = S.city || 'london'; p.stars = p.stars || {}; p.stars[S.city || 'london'] = Math.max(p.stars[S.city || 'london'] || 0, S.stars); localStorage.setItem('ahq_profile', JSON.stringify(p)); } catch (e) {} }
 function load(c) { try { const s = JSON.parse(localStorage.getItem(saveKey(c))); if (s && s.v === 2) return s; } catch (e) {} return null; }
 
 // ---------------- three setup ----------------
@@ -2782,14 +2862,9 @@ const furniture = {
 // ---------------- staff ----------------
 function makeCandidate(role) {
   const r = ROLES[role]; const traits = [];
-  const pool = TRAITS.slice().sort(() => Math.random() - 0.5);
-  traits.push(pool.find((x) => x.t === 'good').n);
-  traits.push(pool.find((x) => !traits.includes(x.n)).n);
-  if (Math.random() < 0.4) { const f = pool.find((x) => x.t === 'fun' && !traits.includes(x.n)); if (f) traits.push(f.n); }
   const skill = 1 + Math.floor(Math.random() * 5);
   let wage = Math.round((r.wage[0] + (r.wage[1] - r.wage[0]) * (skill - 1) / 4 + Math.random() * 80) / 10) * 10;
-  if (traits.includes('Always on LinkedIn')) wage = Math.round(wage * 1.1 / 10) * 10;
-  return { id: 0, role, name: staffFirst(role) + ' ' + crnd(LAST), skill, wage, traits,
+  return { id: 0, role, name: staffFirst(role) + ' ' + crnd(LAST), skill, wage, traits, str: crnd(strPool(role)) || 'steady', quirk: crnd(QUIRK_KEYS), xp: {},
     look: { skin: crnd(SKIN), hair: crnd(HAIR.slice(0, 7)), style: crnd(STYLES.filter((s) => s !== 'beanie')), tall: 0.9 + Math.random() * 0.25, wide: 0.9 + Math.random() * 0.25, glasses: Math.random() < 0.35, nose: Math.random() < 0.4 } };
 }
 function staffLook(st) {
@@ -2805,7 +2880,7 @@ function staffLook(st) {
 }
 const energyF = (rs) => ((rs.data.energy ?? 1) < 0.25 ? 0.6 : 1) * (rs.data.sadT > 0 ? 0.7 : 1) * (rs.data.sick ? 0.5 : 1);
 const staffPerson = (st) => (st.role === 'trainer' && CHAR.A.full.sp_trainer ? visPerson('sp_trainer', staffLook(st)) : person(staffLook(st), 'staff'));
-function traitVal(st, key, def = 1) { let v = def; for (const n of st.traits) { const x = TRAITS.find((y) => y.n === n); if (x && x[key] != null) v *= x[key]; } return v; }
+function traitVal(st, key, def = 1) { return key === 'vibe' ? (strOf(st) === 'bedside' ? 1 : def) : def; } // old traits no longer act (see STRENGTHS)
 function spawnStaffAvatar(st) {
   { const sx = ROLE_SEX[st.role], f = (st.name || '').split(' ')[0]; if (sx && (sx === 'm' ? FIRST_F : FIRST_M).includes(f)) st.name = staffFirst(st.role) + st.name.slice(f.length); } // older saves: a name that doesn't fit the character gets one that does
   const av = staffPerson(st); av.position.set(3, 0.1, 11); scene.add(av);
@@ -2829,7 +2904,7 @@ function assignStaff() {
     room.staff.forEach((s, i) => {
       if (s && R.staff.includes(s) && s.at === room.id && s.st === i) return;
       room.staff[i] = null;
-      const c = R.staff.find((rs) => rs.data.role === ROOMS[room.type].role && (rs.at == null || rs.at === 'idle') && !rs.data.train);
+      const c = bestFree(room);
       if (c && room.staffSpots[i]) { c.at = room.id; c.st = i; room.staff[i] = c; goStaff(c, room.staffSpots[i]); }
     });
   }
@@ -2910,7 +2985,7 @@ function maintUpdate(rs, dt) {
   }
   if (rs.task) {
     const p = rs.av.userData.p, ch = rs.task.kind === 'chore';
-    rs.work -= dt * boost() * energyF(rs);
+    rs.work -= dt * boost() * energyF(rs) * (strOf(rs.data) === 'handy' ? 1.4 : 1);
     const kk = rs.task.kind, lit = kk === 'litter' && rs.task.obj && !rs.task.obj.heavy && !rs.task.obj.vomit;
     if (p.anim) p.anim.set(ch ? (rs.task.what === 'patrol' ? 'idle' : 'work') : kk === 'fix' ? 'work' : lit ? 'pickup' : 'clean'); // picks up rubbish, sweeps puddles / vomit / dirty rooms, works on repairs
     holdBroom(rs.av, !ch && kk !== 'fix' && !lit);
@@ -3625,7 +3700,7 @@ function trainTick(dt) {
       rs.at = 'train'; seat.busy = rs; rs.seat = seat; goStaff(rs, seat); assignStaff(); continue;
     }
     if (rs.mode !== 'there' || !trainerHere(room)) continue; // no trainer in the room: the course is on hold
-    tr.t += dt;
+    tr.t += dt * (room.staff.some((o) => o && o.mode === 'there' && strOf(o.data) === 'mentor') ? 1.3 : 1);
     if (tr.kind === 'lvl') { if (tr.t >= DAY_LEN) { d.skill = Math.min(5, d.skill + 1); d.wage += LVL_WAGE(d); d.train = null; rs.gradT = 3.6; lessonPose(rs, 'thumb'); for (const o of R.staff) if (o !== rs && o.at === 'train' && o.seat && room.spots.includes(o.seat)) { o.clapT = 3.2; lessonPose(o, 'clap'); }
         AU.sfx('star'); chat(d.name + ' · ' + roleN(d.role), t('trn.lvlDone', { n: d.skill }), '⭐', { fun: true }); toast('⭐ ' + t('trn.lvlDoneT', { name: d.name.split(' ')[0], n: d.skill, m: money(Math.round(LVL_WAGE(d) * WAGE_K)) }), 3000); save(); }
       continue; }
@@ -3922,6 +3997,7 @@ function patienceRate(v) {
   if (cityOf().hustle) r *= 1.05;
   r *= decorCalm(v) * evPatience() * (inAura(v.av.position) ? 0.75 : 1);
   if (beh('ghost') && v.prob === 'ghosted' && !v.seen && v.known) { r *= 1.7; behSeen('ghost'); } // ignored again? they ghost you back
+  if (R.staff.some((rs) => strOf(rs.data) === 'calm' && rs.av && Math.hypot(rs.av.position.x - v.av.position.x, rs.av.position.z - v.av.position.z) < 4)) r *= 0.7; // a calm presence nearby
   if (cityOf().impatient) r *= 1.25; // New York minute
   if (beh('antojo') && v.prob === 'antojo' && !cafeOpen() && !(S.decor || []).some((d) => d.k === 'vending')) { r *= 2; behSeen('antojo'); }
   if (beh('nunchi') && v.prob === 'nunchi' && R.visitors.filter((u) => u.state === 'wait').length > 8) { r *= 2; behSeen('nunchi'); }
@@ -3949,9 +4025,9 @@ function visitorUpdate(v, dt) {
       const host = deskHost(v.desk || 0, true);
       if (!host) { v.state = 'queue'; break; }
       if (S.ev && S.ev.k === 'power' && !S.ev.gen) break;
-      v.prog += dt / (3.2 / (0.7 + host.data.skill * 0.12) / traitVal(host.data, 'speed') / boost() / energyF(host) * mgrDeskF()) * deskLv(v.desk || 0);
+      v.prog += dt / (3.2 / (0.7 + host.data.skill * 0.12) / xpF(host.data, 'desk') / boost() / energyF(host) * mgrDeskF()) * deskLv(v.desk || 0);
       if (v.prog >= 1) {
-        finishCheckin(v);
+        gainXp(host, 'desk'); finishCheckin(v);
       }
       break; }
     case 'toWait': if (stepWalker(v, dt, walkSpeed)) { settle(v, v.spot); posePhone(p); v.state = 'wait'; } break;
@@ -4056,11 +4132,11 @@ function visitorUpdate(v, dt) {
       if (!st || st.mode !== 'there') { v.aloneT = (v.aloneT || 0) + dt; if (v.aloneT > 2.5) { v.aloneT = 0; v.rspot.busy = null; v.rspot = null; v.room = null; seatVisitor(v); } break; } v.aloneT = 0;
       if (room.closed) { v.closedT = (v.closedT || 0) + dt; if (v.closedT > 1.2) { v.closedT = 0; if (v.ix) ixEnd(v); poseStand(v.av.userData.p); v.av.position.y = 0.1; v.rspot.busy = null; v.rspot = null; v.room = null; v.target = null; seatVisitor(v); } break; } // a leak or a breakdown closes the room: out they go, back to waiting (their place in the queue is kept by the wait)
       if ((S.ev && S.ev.k === 'power' && (!S.ev.gen || S.ev.off.includes(room.id))) || S.quake) break;
-      v.prog += dirtF(room) * dt / (ROOMS[room.type].time / (0.7 + st.data.skill * 0.12) / traitVal(st.data, 'speed') / roomSpeed(room.type) / sizeSpd(room) / incSpd(room) / boost() / energyF(st) / evSlow(room.type) * mgrRoomF(room.id) * (inAura(st.av.position) ? 1.15 : 1));
+      v.prog += dirtF(room) * dt / (ROOMS[room.type].time / (0.7 + st.data.skill * 0.12) / xpF(st.data, room.type) / roomSpeed(room.type) / sizeSpd(room) / incSpd(room) / boost() / energyF(st) / (strOf(st.data) === 'steady' ? Math.max(1, evSlow(room.type)) : evSlow(room.type)) * mgrRoomF(room.id) * (inAura(st.av.position) ? 1.15 : 1));
       ixTick(v, st, room, dt);
       if (v.prog >= 1 && v.diag) { diagDone(v, room); break; }
       if (v.prog >= 1) {
-        const pr = (S.price || 1) * (cityOf().hustle ? 1.1 : 1) * (isNight() ? 1.15 : 1), fee = Math.round(PROBLEMS[v.prob].fee * 1.3 * (0.7 + S.vibes / 200) * pr);
+        const pr = (S.price || 1) * (cityOf().hustle ? 1.1 : 1) * (isNight() ? 1.15 : 1), fee = Math.round(PROBLEMS[v.prob].fee * 1.3 * (0.7 + S.vibes / 200) * pr * (strOf(st.data) === 'seller' ? 1.15 : 1)); gainXp(st, room.type);
         const twoVisit = beh('stamps2') && v.prob === 'paperwork', gain = Math.round(fee * (v.vip ? 2 : 1) * (twoVisit ? 0.5 : 1)), iou = beh('iou') && BROKE.has(v.prob);
         if (iou) { S.iou = (S.iou || 0) + gain; behSeen('iou'); floatAt(v.av.position, '🧾 ' + money(gain)); } else S.cash += gain;
         if (v.virus) epiTreated(st, room); roomEarn(room.id, gain); addDirt(room, 0.035); S.earned += gain; S.served++; outcome(true); S.dServ = (S.dServ || 0) + 1; if (isNight()) S.nServ = (S.nServ || 0) + 1; v.spent = (v.spent || 0) + gain; dailyHit(v);
@@ -4357,14 +4433,14 @@ function emergencyUpdate(dt) {
 function researchUpdate(dt) {
   const A = S.research.active; if (!A) return;
   let rate = 0;
-  for (const rs of R.staff) if (rs.data.role === 'researcher' && R.rooms[rs.at] && R.rooms[rs.at].type === 'lab' && rs.mode === 'there') rate += (0.5 + rs.data.skill * 0.35 * traitVal(rs.data, 'speed')) * energyF(rs); // a tired researcher is slower all round (and the staff room's breaks keep them fresh)
+  for (const rs of R.staff) if (rs.data.role === 'researcher' && R.rooms[rs.at] && R.rooms[rs.at].type === 'lab' && rs.mode === 'there') rate += (0.5 + rs.data.skill * 0.35 * (strOf(rs.data) === 'sharp' ? 1.25 : 1)) * energyF(rs); // a tired researcher is slower all round (and the staff room's breaks keep them fresh)
   S.research.pts += rate * boost() * dt;
   if (S.research.pts >= PROJECTS[A].cost) { S.research.done.push(A); S.research.active = null; S.research.pts = 0; if (PROJECTS[A].dev) { devDone(PROJECTS[A].dev); return; } const nm = PROJECTS[A].myst ? t('p.' + PROJECTS[A].myst) : t('rp.' + A); toast(t('research.complete', { name: nm }), 3500); chat(t('research.title'), t('research.complete', { name: nm }), '🔬'); if (PROJECTS[A].myst) for (const v of R.visitors) if (v.known && v.prob === PROJECTS[A].myst) v.icon.material = iconTex(PROBLEMS[v.prob].e); }
 }
 function openResearch() {
   if (S) S.tutRes = true;
   const hasLab = hasRoom('lab') && R.staff.some((rs) => rs.data.role === 'researcher');
-  const res = R.staff.filter((rs) => rs.data.role === 'researcher'), rate = (rs) => (0.5 + rs.data.skill * 0.35 * traitVal(rs.data, 'speed')) * energyF(rs) * (R.rooms[rs.at] && R.rooms[rs.at].type === 'lab' && rs.mode === 'there' ? 1 : 0);
+  const res = R.staff.filter((rs) => rs.data.role === 'researcher'), rate = (rs) => (0.5 + rs.data.skill * 0.35 * (strOf(rs.data) === 'sharp' ? 1.25 : 1)) * energyF(rs) * (R.rooms[rs.at] && R.rooms[rs.at].type === 'lab' && rs.mode === 'there' ? 1 : 0);
   const fx = (n) => n.toFixed(1).replace('.', ['en', 'ja', 'ko'].includes(getLang()) ? '.' : ',');
   let h = `<h2>${t('research.title')}</h2>${hasLab ? '' : `<p class="sub">${t('research.needLab')}</p>`}`;
   // who is researching, and how fast (stars, points a second, energy)
@@ -4680,7 +4756,7 @@ function openHire(tab) {
   h += `<p class="sub">${t('hire.sub', { role: roleN(hireTab), job: t('job.' + hireTab) })}</p>`;
   candidates[hireTab].forEach((c, i) => {
     h += `<div class="staff w" style="border-left:7px solid ${ROLES[hireTab].strip}"><div class="top"><img src="${portrait(c)}" alt=""><div style="flex:1;min-width:0"><b class="f" style="font-size:18px">${c.name}</b><div style="font-size:16px">${stars(c.skill)}</div></div><div style="text-align:right"><b class="f" style="font-size:18px">${money(Math.round(c.wage * WAGE_K))}</b><div style="font-size:11.5px;font-weight:800;color:var(--muted)">${t('hire.perRent')}</div></div></div>
-    <div>${c.traits.map(trChip).join('')}</div><button class="btn g" data-hire="${i}" style="width:100%;margin-top:8px;padding:8px">${t('hire.btn', { name: c.name.split(' ')[0] })}</button></div>`;
+    <div>${staffChips(c)}</div><button class="btn g" data-hire="${i}" style="width:100%;margin-top:8px;padding:8px">${t('hire.btn', { name: c.name.split(' ')[0] })}</button></div>`;
   });
   h += `<button class="btn y" id="newCand" style="width:100%">${t('hire.new')}</button>`;
   openSheet(h);
@@ -4714,8 +4790,8 @@ function openStaffList(filter) {
       const rs = R.staff.find((x) => x.data === st), en = st.energy ?? 1;
       const where = st.sickHome && st.awayT > 0 ? '🏠 ' + t('epi.atHome') : st.awayT > 0 ? '🏠 ' + t('life.away') : rs && rs.at === 'train' ? '📘 ' + t('trn.inClass') : rs && rs.at === 'heal' ? '💊 ' + t('epi.atPharm') : st.train ? '📘 ' + t('trn.going') : rs && rs.onBreak ? '☕ ' + t('st.break') : rs && rs.at === 'desk' ? t('staff.desk') : rs && R.rooms[rs.at] ? rn(R.rooms[rs.at].type) : rs && rs.at === 'maint' ? t('job.maint') : t('staff.waiting');
       const open = staffOpen === st.id;
-      h += `<div class="stRow w" data-so="${st.id}"><img src="${portrait(st)}" alt=""><div class="stMid"><b>${st.name}${st.grumpy ? ' 😒' : ''}${st.sadT > 0 ? ' 💔' : ''}${st.wfh ? ' 🏠' : ''}${st.sick ? ' 🤒' : ''}${st.cert >= 2 ? ' 🎓' : ''}</b><small>${where}</small><div class="stMeta"><span class="stars">${'★'.repeat(st.skill)}</span><span class="en"><i style="width:${Math.round(en * 100)}%;background:${en < 0.25 ? '#E5484D' : '#7ACB4E'}"></i></span></div></div><div class="stWage">${money(Math.round(st.wage * WAGE_K))}<small>${open ? '▴' : '▾'}</small></div></div>`;
-      if (open) h += `<div class="stMore"><div>${st.traits.map(trChip).join('')}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span style="font-size:12px;font-weight:900;color:var(--muted)">⚡ ${t('st.energy')} ${Math.round(en * 100)}%</span><span style="display:flex;gap:6px"><button class="btn g" data-raise="${st.id}" style="padding:6px 10px;font-size:13.5px">💸 ${t('staff.raise', { m: money(Math.round(st.wage * 0.1 / 10) * 10) })}</button><button class="btn y" data-fire="${st.id}" style="padding:6px 10px;font-size:13.5px">${t('staff.fire')}</button></span></div>${st.grumpy ? `<div style="font-size:12px;font-weight:800;color:var(--red);margin-top:6px">😒 ${t('staff.grumpyInfo')}</div>` : ''}${staffEpiRow(st)}</div>`;
+      h += `<div class="stRow w" data-so="${st.id}"><img src="${portrait(st)}" alt=""><div class="stMid"><b>${st.name}${topBadge(st)}${st.grumpy ? ' 😒' : ''}${st.sadT > 0 ? ' 💔' : ''}${st.wfh ? ' 🏠' : ''}${st.sick ? ' 🤒' : ''}${st.cert >= 2 ? ' 🎓' : ''}</b><small>${where}</small><div class="stMeta"><span class="stars">${'★'.repeat(st.skill)}</span><span class="en"><i style="width:${Math.round(en * 100)}%;background:${en < 0.25 ? '#E5484D' : '#7ACB4E'}"></i></span></div></div><div class="stWage">${money(Math.round(st.wage * WAGE_K))}<small>${open ? '▴' : '▾'}</small></div></div>`;
+      if (open) h += `<div class="stMore"><div>${staffChips(st, true)}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span style="font-size:12px;font-weight:900;color:var(--muted)">⚡ ${t('st.energy')} ${Math.round(en * 100)}%</span><span style="display:flex;gap:6px"><button class="btn g" data-raise="${st.id}" style="padding:6px 10px;font-size:13.5px">💸 ${t('staff.raise', { m: money(Math.round(st.wage * 0.1 / 10) * 10) })}</button><button class="btn y" data-fire="${st.id}" style="padding:6px 10px;font-size:13.5px">${t('staff.fire')}</button></span></div>${st.grumpy ? `<div style="font-size:12px;font-weight:800;color:var(--red);margin-top:6px">😒 ${t('staff.grumpyInfo')}</div>` : ''}${staffEpiRow(st)}</div>`;
     }
   }
   openSheet(h);
@@ -5436,7 +5512,8 @@ function staffEnergy(rs, dt) {
   if (rs.onBreak) {
     if (rs.mode === 'break') { { const pa = rs.av.userData.p; if (pa.anim && !/drink|lie/.test(pa.anim.state || '')) { if (rs.onBreak && rs.onBreak.bed) { if (pa.anim.state !== 'idle') pa.anim.set('idle'); } else if (rs.onBreak && rs.onBreak.anim) { if (pa.anim.state !== rs.onBreak.anim) pa.anim.set(rs.onBreak.anim); } else { pa.anim.set(rs.onBreak && rs.onBreak.sit ? 'drinksit' : 'drink'); holdCup(rs.av, true); } } } d.energy = Math.min(1, d.energy + dt / (rs.onBreak && rs.onBreak.bed ? 11 : rs.onBreak && rs.onBreak.anim ? 14 : 22)); /* a nap is fastest, a round of arcade beats a coffee */ if (d.energy >= 1) { holdCup(rs.av, false); rs.onBreak.busy = null; rs.onBreak = null; const old = R.rooms[rs.at]; if (old) { if (old.staff[rs.st] === rs) old.staff[rs.st] = null; rs.at = null; assignStaff(); } if (rs.at == null || rs.mode !== 'walk') goStaff(rs, postSpot(rs)); } } /* back from a break: to the room that needs them most (emergency, then longest queue), not just their old post */
   } else if (rs.mode === 'there' || rs.task) {
-    if (rs.at !== 'idle' && rs.at !== 'train' && rs.at !== 'heal') d.energy = Math.max(0.05, d.energy - dt * (cityOf().altitude ? 1.15 : 1) * (S.mode === 'career' && S.temp != null && tempOff() > 0 ? 1 + 0.05 * Math.min(tempOff(), 8) : 1) / (185 * (d.traits.includes('Gym Rat') ? 1.3 : 1) * (d.wfh ? 1.3 : 1) / (cityOf().night ? 1.25 : 1)));
+    if (rs.at !== 'idle' && rs.at !== 'train' && rs.at !== 'heal') d.energy = Math.max(0.05, d.energy - dt * (cityOf().altitude ? 1.15 : 1) * (S.mode === 'career' && S.temp != null && tempOff() > 0 ? 1 + 0.05 * Math.min(tempOff(), 8) : 1) / (185 * (strOf(d) === 'steady' ? 1.43 : 1) * (d.wfh ? 1.3 : 1) / (cityOf().night ? 1.25 : 1)));
+    if (QUIRKS[d.quirk] && rs.at && rs.at !== 'idle' && !rs.onBreak) { rs.qT = (rs.qT ?? 30 + Math.random() * 60) - dt; if (rs.qT <= 0) { rs.qT = 75 + Math.random() * 90; floatAt(rs.av.position, QUIRKS[d.quirk]); } } // quirk: a little bubble now and then
     if (d.energy < 0.25) {
       const free = Object.values(R.rooms).filter((r) => ROOMS[r.type].staffOnly).flatMap((r) => r.spots.filter((s) => !s.busy)), spot = free.find((s) => s.bed) || free.find((s) => s.anim) || free[0]; // a free bunk first (napping is fastest), then the arcade
       if (spot && !rs.task && !patientOf(rs)) { spot.busy = rs; rs.onBreak = spot; /* never walk out mid-session */ rs.goingTo = null; goStaff(rs, spot); tip('break'); }
@@ -6058,6 +6135,7 @@ function startGame() {
   // the café needs a host now: a save that already had a café gets one (once), so nothing stops working; a short-lived 'barista' role becomes a host
   for (const x of S.staff) if (x.role === 'barista') x.role = 'host';
   if (!S.baristaV) { S.baristaV = 1; if (S.rooms.some((r) => r.type === 'cafe')) { const c = makeCandidate('host'); c.id = S.nextId++; S.staff.push(c); setTimeout(() => chat(c.name + ' · ' + roleN('host'), crnd(tList('hire.hello')), '🍵', { fun: true }), 1500); } }
+  for (const st of S.staff) migrateStaff(st);
   for (const st of S.staff) spawnStaffAvatar(st);
   spawnManager();
   assignStaff(); restoreVisitors(); refreshCandidates(); updateBadge();
@@ -6066,12 +6144,14 @@ function startGame() {
   if (S.chat.length) { $('bnFrom').textContent = S.chat[0].from.toUpperCase(); $('bnText').innerHTML = S.chat[0].text; }
 }
 function startNew(city) {
+  const prevC = profile().prevCity, prevS = prevC && prevC !== (city || 'london') ? load(prevC) : null; // veterans can come from the last city played
   RNG = Math.random; S = newState(); S.city = city || 'london'; S.cash = CITIES[S.city].cash;
-  const host = makeCandidate('host'); host.skill = 3; host.name = 'Amara Okafor'; host.traits = ['Calm Voice', 'Plant Parent']; host.wage = 750; host.id = S.nextId++;
+  const host = makeCandidate('host'); host.skill = 3; host.name = 'Amara Okafor'; host.traits = []; host.str = 'calm'; host.quirk = 'plants'; host.xp = {}; host.wage = 750; host.id = S.nextId++;
   host.look = { skin: SKIN[3], hair: '#1C120C', style: 'curly', tall: 1, wide: 1, glasses: false, nose: false };
   S.staff.push(host);
   startGame();
   chat(t('from.landlord'), t(CITIES[S.city].start, { r: money(RENT) }), '🏠');
+  if (prevS) setTimeout(() => offerVets(prevC, prevS), 900); // waits until the tutorial question is closed
   let tutSeen = false; try { tutSeen = localStorage.getItem('ahq_tut_done') === '1'; } catch (e) {}
   if (tutSeen) chat('Amara · ' + roleN('host'), t('start.amara'), '👋', { fun: true });
   S.unread = 1; updateBadge(); save();
