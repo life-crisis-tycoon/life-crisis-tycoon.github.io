@@ -169,7 +169,9 @@ function offerVets(prev, ps) { // a brand-new city: up to 3 staff from the last 
     $('modalBox').querySelectorAll('[data-vet]').forEach((el) => el.onclick = () => { const i = +el.dataset.vet; if (pick.has(i)) pick.delete(i); else if (pick.size < 3) pick.add(i); else toast(t('vet.max')); draw(); });
     $('vSkip').onclick = () => closeModal();
     $('vGo').onclick = () => { if (!pick.size) return; closeModal();
-      for (const i of pick) { const c = JSON.parse(JSON.stringify(list[i])); c.id = S.nextId++; c.energy = 1; for (const k of ['train', 'awayT', 'sadT', 'sick', 'grumpy', 'wfh', 'epi', 'virus', 'grumpyT']) delete c[k]; migrateStaff(c); S.staff.push(c); spawnStaffAvatar(c);
+      for (const i of pick) { const c = JSON.parse(JSON.stringify(list[i])); for (const k of ['train', 'awayT', 'sadT', 'sick', 'grumpy', 'wfh', 'epi', 'virus', 'grumpyT']) delete c[k]; migrateStaff(c);
+        const same = S.staff.find((x) => x.name === c.name && x.role === c.role); // Amara starts in every city: the veteran Amara replaces the new one (no twin)
+        if (same) Object.assign(same, { skill: c.skill, wage: c.wage, str: c.str, quirk: c.quirk, xp: c.xp, cert: c.cert }); else { c.id = S.nextId++; c.energy = 1; S.staff.push(c); spawnStaffAvatar(c); }
         chat(c.name + ' · ' + roleN(c.role), t('vet.hello', { city: t('city.' + prev) }), '🧳', { fun: true }); }
       assignStaff(); toast('🧳 ' + t('vet.joined', { n: pick.size, city: t('city.' + prev) }), 3000); save(); };
   };
