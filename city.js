@@ -141,10 +141,12 @@ export function buildCity(kind, cg, H, box) {
     if (KIT && ['brick', 'plain', 'glass'].includes(o.style || 'plain')) return kitBld(x, z, w, d, h, o);
     const col = o.col || '#E9E1D3', style = o.style || 'plain', win = o.win || '#9FC6DA';
     const t = facade(style, col, win), mk = (rx, ry) => { const c = t.clone(); c.needsUpdate = true; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.repeat.set(Math.max(1, Math.round(rx)), Math.max(1, Math.round(ry))); return new THREE.MeshStandardMaterial({ map: c, roughness: style === 'glass' ? 0.35 : 0.85, metalness: style === 'glass' ? 0.2 : 0 }); };
-    const side = mk(d / 1.6, h / 1.5), front = mk(w / 1.6, h / 1.5), roof = mat(o.roof || '#8A8E96', { r: 0.9 });
+    const DROOF = { mumbai: '#DCCDB5', cairo: '#E2D0AE', mexico: '#E6D5C2', seoul: '#D5DAE2', newyork: '#C2BBB1' }[kind]; // daylight look: warm, light roofs (they are most of what the camera sees) instead of flat grey
+    const side = mk(d / 1.6, h / 1.5), front = mk(w / 1.6, h / 1.5), roof = mat(o.roof || (H.day && DROOF) || '#8A8E96', { r: 0.9 });
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [side, side, roof, roof, front, front]);
     const g = grp(x, z, o.rot || 0, cg); m.position.y = GY + h / 2; m.castShadow = m.receiveShadow = true; g.add(m);
     const top = GY + h;
+    if (H.day && DROOF) { const c = new THREE.Color(col).lerp(new THREE.Color('#FFFFFF'), 0.35); put(rbox(w + 0.14, 0.2, d + 0.14, '#' + c.getHexString(), 0.05, { r: 0.85 }), 0, top + 0.02, 0, g); } // a soft parapet rim: the blocks read as finished, like the rooms' rims
     if (o.tanks) for (let i = 0; i < o.tanks; i++) put(cyl(0.35, 0.35, 0.6, o.tankCol || '#1F2226'), (R() - 0.5) * (w - 1), top + 0.3, (R() - 0.5) * (d - 1), g);
     if (o.ac) for (let i = 0; i < o.ac; i++) put(rbox(0.6, 0.4, 0.5, '#C9CED6', 0.04), (R() - 0.5) * (w - 1), top + 0.2, (R() - 0.5) * (d - 1), g);
     if (o.heli) { const hp = cyl(Math.min(w, d) * 0.38, Math.min(w, d) * 0.38, 0.08, '#3A3F47'); put(hp, 0, top + 0.05, 0, g); const hh = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c) => { c.clearRect(0, 0, 64, 64); c.fillStyle = '#FFD25E'; c.font = '900 56px sans-serif'; c.textAlign = 'center'; c.fillText('H', 32, 54); }), transparent: true })); hh.rotation.x = -Math.PI / 2; put(hh, 0, top + 0.1, 0, g); }
@@ -172,7 +174,7 @@ export function buildCity(kind, cg, H, box) {
     if (type === 'cone') { put(cyl(0.14, 0.18, 1.2, '#7A5A3A'), 0, 0.6, 0, g); put(new THREE.Mesh(new THREE.ConeGeometry(0.9 * s, 2.6 * s, 8), mat('#3F7A4D')), 0, 2.2 * s, 0, g); return; }
     const c = { round: '#5FA05A', plane: '#6DAA5A', cherry: '#F4A7C3', jacaranda: '#9B7FD6', ipe: '#F2C230', ginkgo: '#E8C547', banyan: '#3F8A4D' }[type] || '#5FA05A';
     put(cyl(0.18, 0.24, 1.8 * s, '#7A5A3A'), 0, 0.9 * s, 0, g); put(sph(1.15 * s, c, { r: 0.85 }), 0, 2.2 * s, 0, g); put(sph(0.8 * s, c, { r: 0.85 }), 0.65 * s, 1.85 * s, 0.35 * s, g); put(sph(0.75 * s, c, { r: 0.85 }), -0.6 * s, 1.9 * s, -0.3 * s, g);
-    if (type === 'plane' && kind === 'london' && H.roundTrees) { /* daylight look: keep the clean rounded crowns drawn above (no scanned leaf cards) */ }
+    if (type === 'plane' && H.roundTrees) { /* daylight look: keep the clean rounded crowns drawn above (no scanned leaf cards) */ }
     else if (H.glb && type === 'plane' && H.lonNew && kind === 'london') { // preview London: four Meshy species mixed, each a little different in size
       const r = R(), n = r < 0.36 ? 'pt_oak' : r < 0.72 ? 'pt_lime' : r < 0.86 ? 'pt_cherry' : 'pt_fir'; H.glb(g, n, { h: { pt_oak: 4.6, pt_lime: 5.2, pt_cherry: 3.9, pt_fir: 5.0 }[n] * s * (0.82 + R() * 0.36) }); }
     else if (H.glb && type === 'plane') H.glb(g, H.cityKit && kind === 'london' ? (H.grade ? 'lon_plane' : 'lon_tree_round') : 'tree', { h: (H.cityKit && kind === 'london' ? (H.grade ? 4.3 + R() * 0.9 : 4.6) : 3.9) * s }); // London: the owner's plane tree (mottled bark, clumped canopy)

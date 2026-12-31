@@ -413,9 +413,10 @@ const VIS_AGE = { v01: 'y', v02: 'a', v03: 'a', v04: 's', v05: 'y', v06: 'a', v0
   v30: 'a', v31: 's', v32: 'a', v33: 'a', v34: 'a', v35: 'a', v36: 's', v37: 'y', v39: 'a', v40: 'y', v41: 'a', v42: 'a', v43: 'a', v44: 'a', v45: 's', v46: 'y', v47: 's', v48: 's', v49: 's', v50: 'a', v51: 'y', v52: 'a', v53: 'a', v54: 'a' };
 const PROB_AGE = {};
 for (const k of ['doom', 'group', 'ghosted', 'apps', 'swipe', 'filter', 'beauty', 'botoxfomo', 'firstjob', 'quitall', 'quarter', 'situation', 'topper', 'hagwon', 'sharmaji', 'aunty', 'roomie', 'screeneyes', 'mercury', 'impostor']) PROB_AGE[k] = 'y';
-for (const k of ['rent', 'subs', 'flat', 'boss', 'ladder', 'toddler', 'schoolrun', 'tablet', 'homework', 'sugar', 'moving', 'newcity', 'hoesik', 'overtime', 'nunchi', 'commute', 'hustle', 'fuel', 'goslow', 'paperwork', 'rentshock', 'grind', 'networking', 'ahorita', 'burn', 'sunday', 'thirty', 'wedding', 'train']) PROB_AGE[k] = 'a';
+for (const k of ['rent', 'subs', 'flat', 'boss', 'ladder', 'moving', 'newcity', 'hoesik', 'overtime', 'nunchi', 'commute', 'hustle', 'fuel', 'goslow', 'paperwork', 'rentshock', 'grind', 'networking', 'ahorita', 'burn', 'sunday', 'thirty', 'wedding', 'train']) PROB_AGE[k] = 'a';
 for (const k of ['lonely', 'backpain', 'novela', 'saudade', 'gloom']) PROB_AGE[k] = 's';
-const AGE_FIT = { y: { y: 3, a: 1, s: 0.25 }, a: { y: 0.7, a: 2.5, s: 0.5 }, s: { y: 0.3, a: 1, s: 3 } };
+for (const k of ['toddler', 'schoolrun', 'tablet', 'homework', 'sugar']) PROB_AGE[k] = 'f'; // parents of young children: a grandparent on the school run stays a rare surprise
+const AGE_FIT = { f: { y: 0.6, a: 2.5, s: 0.1 }, y: { y: 3, a: 1, s: 0.25 }, a: { y: 0.7, a: 2.5, s: 0.5 }, s: { y: 0.3, a: 1, s: 3 } };
 function pickVis(kid, noChair, prob) {
   const P = visPool(), ks = Object.keys(P).filter((k) => !!VIS[k].kid === !!kid && !(noChair && VIS[k].chair)); if (!ks.length) return null;
   const fit = !kid && prob && AGE_FIT[PROB_AGE[prob]], w = (k) => P[k] * (fit && VIS_AGE[k] ? fit[VIS_AGE[k]] : 1);
@@ -1111,7 +1112,7 @@ function cityWalker(cb) {
 function buildCityDecor(kind) {
   if (cityScene === kind) { buildShell(kind); buildAnnexLot(kind); return; } cityScene = kind;
   if (world.cityG) scene.remove(world.cityG); const cg = new THREE.Group(); scene.add(cg); world.cityG = cg;
-  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, spNew: true, lonNew: true, roundTrees: LOOK_DAY, lgNew: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
+  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, spNew: true, lonNew: true, roundTrees: LOOK_DAY, day: LOOK_DAY, lgNew: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
   const GR = CITY_GRADE[kind]; scene.background = new THREE.Color(GR ? GR.sky : res.bg); const L = GR ? GR.light : CITY_LIGHT[kind] || CITY_LIGHT._; // preview: London lit like the reference painting (clear, bright, lavender sky)
   world.ground.material = mat('#FFFFFF', { r: L.wet ? 0.38 : 0.9, map: groundTex(kind) || tileTex(res.ground[0], res.ground[1], [36, 36]), mapK: 'g' + kind });
   canvas.style.filter = GR ? GR.filter : '';
