@@ -36,5 +36,6 @@ async function demo(){const city=q.get('demo')==='1'?'lagos':q.get('demo');$('pv
  d.setSpeed(1);for(let i=0;i<8;i++)d.spawnVisitor();
  setInterval(()=>{const n=d.R.visitors.filter(v=>!['exit','angry'].includes(v.state)).length;if(n<14)d.spawnVisitor();if(d.S.vibes<75)d.S.vibes=75;},2200); // a busy centre: clients keep coming in
  const v=d.view;v.tx=-4;v.tz=0;v.half=9;d.placeCam();document.title='Life Crisis Tycoon · démo';window.__demoMiss=miss;window.__demoReady=ok;}
-if(q.get('demo'))setTimeout(demo,800);else setTimeout(show,800);
+// FRESH (?fresh=1): the real first-time flow (title, new career, city brief, tutorial) as a new player sees it; nothing is saved
+if(q.get('fresh'))$('pv').style.display='none';else if(q.get('demo'))setTimeout(demo,800);else setTimeout(show,800);
 </script>
