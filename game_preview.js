@@ -831,7 +831,9 @@ function lotParkLondon(L, i, g) {
   // groves of mixed trees on the edges away from the path, bushes under them
   const sp = ['pt_oak', 'pt_lime', 'pt_oak', 'pt_fir', 'pt_cherry', 'pt_lime'], H0 = { pt_oak: 4.6, pt_lime: 5.2, pt_cherry: 3.9, pt_fir: 5.0, tree: 4.4 }, M = 1.9; // crowns stay inside the lot: away from walls and hedges
   const spots = [[ox + sgn * 1.5, L[2] + 1.6], [ox + sgn * 2.9, L[2] + 1.3], [ox + sgn * 1.4, L[2] + 3.0], [sx - sgn * 1.5, L[2] + 1.5], [ox + sgn * 1.3, L[3] - 2.0], [sx - sgn * 1.4, L[3] - 2.1]];
-  spots.forEach(([tx0, tz0], k) => { if (k >= 4 && d < 9) return; const tx = Math.min(L[1] - M, Math.max(L[0] + M, tx0)), tz = Math.min(L[3] - M, Math.max(L[2] + M, tz0)); const n = LOOK_DAY ? 'tree' : sp[(k + i) % sp.length], tg = grp(tx + (rr() - 0.5) * 0.3, tz + (rr() - 0.5) * 0.3, rr() * 6, g); put(sph(1.0, '#4E9E44'), 0, 2, 0, tg); glbSwap(tg, n, { h: H0[n] * (0.82 + rr() * 0.36), y: Y });
+  spots.forEach(([tx0, tz0], k) => { if (k >= 4 && d < 9) return; const tx = Math.min(L[1] - M, Math.max(L[0] + M, tx0)), tz = Math.min(L[3] - M, Math.max(L[2] + M, tz0)); const n = sp[(k + i) % sp.length], tg = grp(tx + (rr() - 0.5) * 0.3, tz + (rr() - 0.5) * 0.3, rr() * 6, g);
+    if (LOOK_DAY) { const ts = 1.05 + rr() * 0.3, tc = n === 'pt_cherry' ? '#F4A7C3' : n === 'pt_fir' ? '#4F9A5A' : '#62A85A'; put(cyl(0.18 * ts, 0.24 * ts, 1.8 * ts, '#7A5A3A'), 0, Y + 0.9 * ts, 0, tg); put(sph(1.15 * ts, tc, { r: 0.85 }), 0, Y + 2.2 * ts, 0, tg); put(sph(0.8 * ts, tc, { r: 0.85 }), 0.65 * ts, Y + 1.85 * ts, 0.35 * ts, tg); put(sph(0.75 * ts, tc, { r: 0.85 }), -0.6 * ts, Y + 1.9 * ts, -0.3 * ts, tg); } // daylight look: clean rounded crowns like the street trees
+    else { put(sph(1.0, '#4E9E44'), 0, 2, 0, tg); glbSwap(tg, n, { h: H0[n] * (0.82 + rr() * 0.36), y: Y }); }
     if (rr() < 0.6) { const b = grp(tx + 0.9 * (rr() - 0.5), tz + 0.9, rr() * 6, g); glbSwap(b, 'lon_bush', { h: 0.7 + rr() * 0.3, y: Y }); } });
 }
 function lotGarden(L, i, g, c = 'london') {
