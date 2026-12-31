@@ -193,7 +193,7 @@ renderer.debug.onShaderError = (gl, prog, vs, fs) => { try { const log = [gl.get
   let el = document.getElementById('shaderErr'); if (!el) { el = document.createElement('div'); el.id = 'shaderErr'; el.style.cssText = 'position:fixed;left:8px;right:8px;bottom:96px;z-index:99999;background:#fff3f0;color:#8a1f11;font:12px/1.3 monospace;padding:8px;border-radius:8px;max-height:30vh;overflow:auto;box-shadow:0 2px 8px rgba(0,0,0,.2)'; el.onclick = () => el.remove(); document.body.appendChild(el); }
   el.textContent = 'Erreur graphique (capture d\'écran pour le support, touche pour fermer) : ' + window.__shaderErr.join(' || '); } catch (e) {} }; // preview: soft, blurred shadows (variance maps)
 /* daylight look (preview, ?look=day): soft daylight, neutral tone mapping, colour carried by the materials; one place for its values */
-const QS_ = new URLSearchParams(location.search), GLASS_BASIC = QS_.get('glass') === 'basic', FRONT_DOOR = QS_.get('front') === 'door'; // preview tests: cheaper glass / glass door only
+const QS_ = new URLSearchParams(location.search), GLASS_BASIC = QS_.get('glass') === 'basic', FRONT_DOOR = QS_.get('front') !== 'glass'; // entrance: solid walls in the room colour + glass door (lighter on phones); ?front=glass shows the full glass front // preview tests: cheaper glass / glass door only
 const LOOK_DAY = !/[?&]look=classic\b/.test(location.search); // daylight look is the default; ?look=classic shows the previous one
 const DAY = { dress: { social: { rug: '#F4B9C3', shelf: 1, art: ['#F2B66D', '#E98C7A'] }, lab: { shelf: 1, art: ['#8FC1D9', '#A9C3A6'] }, nap: { art: ['#C9B3E6', '#F6D27A'] }, garage: { shelf: 1, art: ['#F2B66D', '#91B4A0'] } }, glassUp: 0.55, exposure: 1.0, hemi: ['#FFF8F2', '#D8C9BE', 1.15], sun: ['#FFF5E9', 2.35], fill: ['#F4F0FF', 0.45], env: 0.3, ext: '#F3E5E0', corridor: [237, 221, 216], grout: '#D9C7C2', frame: '#ABA8A5',
   rooms: { social: { wall: '#ECA4B1', floor: '#F0C8CE' }, lab: { wall: '#B5C8AD', floor: '#E6E6DF' }, nap: { wall: '#CBB5DF', floor: '#E5D9EE' }, garage: { wall: '#E9C795', floor: '#E5C5A4' }, budget: { wall: '#A9CDB2', floor: '#DCE6DA' }, therapy: { wall: '#E9B89E', floor: '#EFD9CB' },
@@ -447,10 +447,15 @@ function attachHandProps(av, key) {
       const aq = av.getWorldQuaternion(new THREE.Quaternion()), bq = bone.getWorldQuaternion(new THREE.Quaternion());
       m.quaternion.copy(bq.clone().invert().multiply(aq).multiply(qd));
       const wp = bone.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(...P[2]).multiplyScalar(as.x).applyQuaternion(aq)); bone.worldToLocal(wp); m.position.copy(wp);
-      m.scale.setScalar(as.x / (ws.x || 1)); m.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.frustumCulled = false; } }); bone.add(m); }).catch(() => {}); }
+      m.scale.setScalar(as.x / (ws.x || 1)); m.traverse((c) => { if (c.isMesh) { c.castShadow = !PHONE; c.frustumCulled = false; } }); bone.add(m); }).catch(() => {}); }
 }
+// phones: characters don't go into the shadow map (it then only holds the building and furniture, so it is refreshed a few times a second
+// instead of every frame); each one stands on a soft round contact shadow instead
+const PHONE = MOBILE || GFX.low;
+function phoneGround(a) { if (!PHONE) return; a.updateMatrixWorld(true); a.traverse((c) => { if (c.isMesh) c.castShadow = false; }); const ws = a.getWorldScale(new THREE.Vector3()).x || 1;
+  const b = new THREE.Mesh(GC.aoPlane || (GC.aoPlane = new THREE.PlaneGeometry(1, 1)), aoMat('aoBlob', AO_BLOB())); b.rotation.x = -Math.PI / 2; b.scale.set(0.62 / ws, 0.62 / ws, 1); b.position.y = 0.012 / ws; b.renderOrder = 1; b.userData.charBlob = true; a.add(b); }
 function person(o, kind) {
-  if (kind && canGLB(kind, outfitKey(kind, o))) { try { const a = makeGLBAvatar(o, kind, outfitKey(kind, o)); a.scale.multiplyScalar(CHAR_BOOST); if (o && o.vm && HAND_PROPS[o.vm]) attachHandProps(a, o.vm); return a; } catch (e) { CHAR.errors.push('avatar ' + e.message); } }
+  if (kind && canGLB(kind, outfitKey(kind, o))) { try { const a = makeGLBAvatar(o, kind, outfitKey(kind, o)); a.scale.multiplyScalar(CHAR_BOOST); if (o && o.vm && HAND_PROPS[o.vm]) attachHandProps(a, o.vm); phoneGround(a); return a; } catch (e) { CHAR.errors.push('avatar ' + e.message); } }
   return proceduralPerson(o);
 }
 function proceduralPerson(o) {
@@ -2285,7 +2290,7 @@ function napKit(g, cx, cz, room) {
 
   const two = (room.nst || 1) > 1; // large room: the beds fill each half, so no lamp in the corner and the dresser moves past the bed ends
   if (first && !S) L.push(two ? null : { p: '@plant', s: 1.0, v: 'nap_plant', vh: 1.5, wall: 'left', u: 0.42 }, { p: 'k_dresser', h: 0.85, wall: 'left', u: two ? -0.25 : -0.75 }, { p: 'k_armchair', h: 0.9, wall: 'left', u: two ? 1.2 : 1.4, r: -H, fabric: '#B9A8E0', lift: 0.45 }); // monstera between the dresser and the armchair, in view (not by a bed head) // armchair model faces +x
-  if (!S) L.push({ p: 'k_rug', len: 2.5, x: -0.35, z: 0.35, solid: false, onModel: (m) => furShells(m, LOOK_DAY ? '#BFA9EA' : '#EEEAF2', 12, 0.08) }); // reference: big white cloud rug in the middle of the room, long soft pile // the owner's cloud rug, with a real fluffy pile // the owner's cloud rug, with its own fluffy texture
+  if (!S) L.push({ p: 'k_rug', len: 2.5, x: -0.35, z: 0.35, solid: false, onModel: (m) => furShells(m, LOOK_DAY ? '#BFA9EA' : '#EEEAF2', PHONE ? 5 : 12, 0.08) }); // reference: big white cloud rug in the middle of the room, long soft pile // the owner's cloud rug, with a real fluffy pile // the owner's cloud rug, with its own fluffy texture
   for (const it of L) if (it && !it.glow && it.p !== 'k_moon') it.tint = it.p === 'k_rug' ? (LOOK_DAY ? '#B39BE2' : null) : '#ECE8F2'; for (const it of L) if (it && it.p === 'k_dresser') it.lift = 0.4; // dimmed room: everything a little darker and warmer, only the lamps and the moon stay bright
   const at = kitRoom(g, cx, cz, room, ROOM_STYLE.nap.model, L, NAP_DIMS), bz = cz - D / 2;
   if (!GFX.low && !MOBILE && sp > 1.45) for (let i = 0; i < n - 1; i++) { const pl = new THREE.PointLight('#FFB46A', 1.1, 1.5, 2); pl.position.set(cx + (i + 0.5 - (n - 1) / 2) * sp, 0.55, bz + 0.45); g.add(pl); } // a small pool of lamp light at each bedside, nothing on the sleepers' faces // the warm, dimmed glow of the lamps and the moon
@@ -5141,6 +5146,7 @@ function loop(now) {
   if (scMixer) scMixer.update(rdt);
   if (CHAR.active.size) updateCharacters(inGame && loop.held ? rdt : rdt * (inGame ? (speedMul || 0) : 1), inGame && loop.held); /* held or paused: walkers freeze, everyone else keeps breathing / idling in real time */ // while the game is held (menu, build mode) walkers stop mid-stride instead of marching on the spot
   if (creating) renderPreview(now);
+  if (PHONE) { renderer.shadowMap.autoUpdate = false; if (!((loop.sf = (loop.sf || 0) + 1) % 20)) renderer.shadowMap.needsUpdate = true; } // phones: static shadows, refreshed ~3 times a second
   renderer.render(scene, cam);
   requestAnimationFrame(loop);
 }
