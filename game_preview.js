@@ -197,7 +197,11 @@ const FIRST = ['Priya', 'Marcus', 'Jade', 'Omar', 'Zoe', 'Kai', 'Amara', 'Leo', 
 const ROLE_SEX = { host: 'f', coach: 'f', maint: 'f', pharmacist: 'f', therapist: 'm', guide: 'm', researcher: 'm' };
 const FIRST_F = ['Priya', 'Jade', 'Zoe', 'Amara', 'Noor', 'Hana', 'Ines', 'Riya', 'Lola', 'Maya', 'Chloe', 'Sofia', 'Yuki', 'Aiko', 'Grace', 'Mei', 'Lina', 'Ama', 'Nadia', 'Elena'];
 const FIRST_M = ['Marcus', 'Omar', 'Kai', 'Leo', 'Mateo', 'Tunde', 'Sam', 'Ezra', 'Dev', 'Femi', 'Arjun', 'Kwame', 'Min-jun', 'Lucas', 'Malik', 'Hiro', 'Rafael', 'Theo', 'Idris', 'Tomas'];
-const staffFirst = (role) => crnd(ROLE_SEX[role] === 'm' ? FIRST_M : ROLE_SEX[role] === 'f' ? FIRST_F : FIRST);
+// each job now has a second person (the "alt" model: the other gender, a different look, the same uniform); names follow whoever plays them
+const stSex = (role, alt) => { const x = ROLE_SEX[role]; return x && alt ? (x === 'm' ? 'f' : 'm') : x; };
+const staffFirst = (role, alt) => { const x = stSex(role, alt); return crnd(x === 'm' ? FIRST_M : x === 'f' ? FIRST_F : FIRST); };
+const ALT_ROLES = new Set(['host', 'coach', 'therapist', 'guide', 'researcher', 'maint', 'pharmacist']);
+const altKey = (st) => (st.alt && ALT_ROLES.has(st.role) ? st.role + '2' : null);
 const LAST = ['Shah', 'Bello', 'Kim', 'Haddad', 'Okafor', 'Nguyen', 'Silva', 'Brown', 'Patel', 'Rossi', 'Mensah', 'Garcia', 'Ito', 'Kowalski', 'Adeyemi', 'Murphy', 'Park', 'Dubois'];
 const CITIES = {
   london: { lvl: 0, region: 'rg.europe', cash: 15000, rent: 2400, rain: 0.45, pin: [47.7, 19.5], desc: 'map.desc', tag: 'brief.tag', brief: 'brief.desc', rules: [['🌧️', 'brief.r1'], ['📝', 'brief.r2'], ['🧍', 'brief.r3']], chips: [['b', 'chip.rain'], ['b', 'chip.planning'], ['r', 'chip.strike']], start: 'start.landlord',
@@ -472,7 +476,7 @@ const HAIR = ['#1C120C', '#2B1D14', '#5A3A22', '#7A3B1E', '#C98E4B', '#E9EEF2', 
 const SHIRTS = ['#E9785F', '#5AB8F0', '#F4EFE6', '#7F68C9', '#FF9F43', '#2BB5A6', '#E86A8A', '#8A9A5B', '#3B4A6B', '#C9B6F2', '#F2C14E'];
 const STYLES = ['short', 'long', 'bun', 'curly', 'beanie', 'beard', 'hijab', 'bald'];
 // Appearance entry point: GLB avatar when available for this kind/outfit, else the procedural one (fallback).
-function outfitKey(kind, o) { return kind === 'staff' ? (o.role === 'barista' ? 'host' : o.role) : kind === 'manager' ? (o.model || 'mgr_h') : (o.vm && CHAR.A.full[o.vm] ? o.vm : 'casual'); }
+function outfitKey(kind, o) { return kind === 'staff' ? (o.alt && CHAR.A.full[o.role + '2'] ? o.role + '2' : o.role === 'barista' ? 'host' : o.role) : kind === 'manager' ? (o.model || 'mgr_h') : (o.vm && CHAR.A.full[o.vm] ? o.vm : 'casual'); }
 // ---- modelled visitors: 28 people; who shows up depends on the city's population, never on the problem they bring ----
 // h = height in m (HUD placement), kid = only comes along with a family group
 const VIS = { sp_health: { h: 1.82 }, sp_safety: { h: 1.8 }, sp_mystery: { h: 1.66 }, sp_influencer: { h: 1.65 }, sp_trainer: { h: 1.68 }, v01: { h: 1.65 }, v02: { h: 1.8 }, v03: { h: 1.68 }, v04: { h: 1.74 }, v05: { h: 1.62 }, v06: { h: 1.75 }, v07: { h: 1.63 }, v08: { h: 1.76 }, v09: { h: 1.65 }, v10: { h: 1.35, chair: true }, v11: { h: 1.64 }, v12: { h: 1.8 }, v13: { h: 1.66 }, v14: { h: 1.78 },
@@ -2868,11 +2872,12 @@ function makeCandidate(role) {
   const r = ROLES[role]; const traits = [];
   const skill = 1 + Math.floor(Math.random() * 5);
   let wage = Math.round((r.wage[0] + (r.wage[1] - r.wage[0]) * (skill - 1) / 4 + Math.random() * 80) / 10) * 10;
-  return { id: 0, role, name: staffFirst(role) + ' ' + crnd(LAST), skill, wage, traits, str: crnd(strPool(role)) || 'steady', quirk: crnd(QUIRK_KEYS), xp: {},
+  const alt = ALT_ROLES.has(role) && Math.random() < 0.5; if (alt) loadFull(role + '2');
+  return { id: 0, role, alt, name: staffFirst(role, alt) + ' ' + crnd(LAST), skill, wage, traits, str: crnd(strPool(role)) || 'steady', quirk: crnd(QUIRK_KEYS), xp: {},
     look: { skin: crnd(SKIN), hair: crnd(HAIR.slice(0, 7)), style: crnd(STYLES.filter((s) => s !== 'beanie')), tall: 0.9 + Math.random() * 0.25, wide: 0.9 + Math.random() * 0.25, glasses: Math.random() < 0.35, nose: Math.random() < 0.4 } };
 }
 function staffLook(st) {
-  const r = ROLES[st.role], L = { ...st.look, role: st.role, shirt: r.uni, pants: r.pants, shoes: '#F4EFE6' };
+  const r = ROLES[st.role], L = { ...st.look, role: st.role, alt: !!altKey(st), shirt: r.uni, pants: r.pants, shoes: '#F4EFE6' };
   if (st.role === 'host') Object.assign(L, { apron: true, lanyard: true, headset: true });
   if (st.role === 'coach') Object.assign(L, { lanyard: true, inner: '#F4EFE6' });
   if (st.role === 'guide') Object.assign(L, { mat: true, shoes: '#8B6A45' });
@@ -2886,7 +2891,7 @@ const energyF = (rs) => ((rs.data.energy ?? 1) < 0.25 ? 0.6 : 1) * (rs.data.sadT
 const staffPerson = (st) => (st.role === 'trainer' && CHAR.A.full.sp_trainer ? visPerson('sp_trainer', staffLook(st)) : person(staffLook(st), 'staff'));
 function traitVal(st, key, def = 1) { return key === 'vibe' ? (strOf(st) === 'bedside' ? 1 : def) : def; } // old traits no longer act (see STRENGTHS)
 function spawnStaffAvatar(st) {
-  { const sx = ROLE_SEX[st.role], f = (st.name || '').split(' ')[0]; if (sx && (sx === 'm' ? FIRST_F : FIRST_M).includes(f)) st.name = staffFirst(st.role) + st.name.slice(f.length); } // older saves: a name that doesn't fit the character gets one that does
+  { const sx = stSex(st.role, st.alt), f = (st.name || '').split(' ')[0]; if (sx && (sx === 'm' ? FIRST_F : FIRST_M).includes(f)) st.name = staffFirst(st.role, st.alt) + st.name.slice(f.length); if (altKey(st)) loadFull(altKey(st)); } // older saves: a name that doesn't fit the character gets one that does
   const av = staffPerson(st); av.position.set(3, 0.1, 11); scene.add(av);
   const rs = { data: st, av, at: null, path: [], ph: 0, mode: 'walk', task: null, work: 0 };
   R.staff.push(rs); return rs;
@@ -4213,7 +4218,7 @@ function leave(v, quiet) {
   if (!quiet) {
     logComplaint(complaintOf(v));
     if (S.daily && S.daily.k === 'calm' && !S.daily.won && ++S.daily.bad > 4) S.daily.fail = true;
-    S.left++; outcome(false); AU.sfx('bad'); vb('left', 0 - (v.known && !isMystK(v.prob) && !hasRoom(PROBLEMS[v.prob].room) ? 0.8 : PROBLEMS[v.prob].care ? 2.5 : 1.8) - (v.vip ? 10 : 0)); /* balanced so ~65 % success holds vibes steady; above that they climb */ if (v.vip) { chat('🤳 ' + v.name, t('vip.roast'), '💀'); toast('👑 ' + t('vip.roast'), 3200); } floatAt(v.av.position, t('v.lost'), true);
+    S.left++; if (!hasRoom(PROBLEMS[v.prob].room)) { S.miss = S.miss || {}; S.miss[PROBLEMS[v.prob].room] = (S.miss[PROBLEMS[v.prob].room] || 0) + 1; } outcome(false); AU.sfx('bad'); vb('left', 0 - (v.known && !isMystK(v.prob) && !hasRoom(PROBLEMS[v.prob].room) ? 0.8 : PROBLEMS[v.prob].care ? 2.5 : 1.8) - (v.vip ? 10 : 0)); /* balanced so ~65 % success holds vibes steady; above that they climb */ if (v.vip) { chat('🤳 ' + v.name, t('vip.roast'), '💀'); toast('👑 ' + t('vip.roast'), 3200); } floatAt(v.av.position, t('v.lost'), true);
     if (v.known && !hasRoom(PROBLEMS[v.prob].room)) tip('noRoom');
     const need = v.known ? PROBLEMS[v.prob].room : null;
     if (v.noLoo || Math.random() < 0.3) chat(t('from.review') + ' · ' + v.name + ', ' + v.age, v.noLoo ? t('rev.noLoo') : v.known && isMystK(v.prob) ? t('rev.myst') : need && !hasRoom(need) ? t('rev.noRoom', { room: rn(need) }) : crnd(tList('rev.bad')), '😤');
@@ -4741,7 +4746,7 @@ const pScene = new THREE.Scene(); pScene.add(new THREE.HemisphereLight('#ffffff'
 const pCam = new THREE.PerspectiveCamera(26, 1, 0.1, 20);
 const portraits = {};
 function portrait(st) {
-  const key = st.id ? 's' + st.id : st.name + st.skill;
+  const key = (st.id ? 's' + st.id : st.name + st.skill) + (altKey(st) && CHAR.A.full[altKey(st)] ? '~2' : '');
   if (portraits[key]) return portraits[key];
   pScene.background = new THREE.Color(ROLES[st.role].bg);
   const p = staffPerson(st); p.rotation.y = 0.25; pScene.add(p);
@@ -5124,12 +5129,12 @@ function dayTick(dt) {
       modal(`<div style="font-size:44px">🧾</div><h2>${t('rent.title')}</h2><p>${t('rent.p')}</p><div class="receipt"><div><span>${t('rent.rent')}</span><span>-${money(RENT)}</span></div><div><span>${t('rent.wages')}</span><span>-${money(wages)}</span></div><div><span>⚡ ${t('bill.elec')}</span><span>-${money(elec)}</span></div>${loanPay ? `<div><span>${t('loan.pay')}</span><span>-${money(loanPay)}</span></div>` : ''}<div style="border-top:2px dashed var(--sh);margin-top:4px;padding-top:6px"><span>${t('rent.left')}</span><span>${money(S.cash)}</span></div></div><button class="btn g" id="mOk" style="width:100%">${t('rent.ok')}</button>`);
       $('mOk').onclick = closeModal;
       chat(t('from.landlord'), t('landlord.thanks'), '🏠', { fun: true }); tip('rent');
-      const wk = S.earned - (S.earnedAtBill || 0); S.earnedAtBill = S.earned;
+      const wk = S.earned - (S.earnedAtBill || 0); S.earnedAtBill = S.earned; const wkLeft = S.left - (S.leftAtBill || 0), wkServ = S.served - (S.servedAtBill || 0), miss = S.miss || {}; S.leftAtBill = S.left; S.servedAtBill = S.served; S.miss = {};
       if (S.cash < -5000 && !S.bailout) { // first time under: the bank steps in once instead of ending the run
         S.bailout = true; const need = Math.round((-S.cash + 5000) / 500) * 500, owe = Math.round(need * 1.15 / 500) * 500; S.cash += need;
         S.loan = { left: (S.loan ? S.loan.left : 0) + owe, per: Math.round(((S.loan ? S.loan.left : 0) + owe) / 6) };
         setTimeout(() => { modal(`<div style="font-size:44px">🏦</div><h2>${t('bail.title')}</h2><p>${t('bail.p', { m: money(need), o: money(owe) })}</p><button class="btn g" id="mOk" style="width:100%">${t('tut.ok')}</button>`); $('mOk').onclick = closeModal; }, 600);
-      } else if (S.cash < -5000) gameOver({ bill: RENT + wages + loanPay + elec, rent: RENT, wages, elec, loanPay, wk });
+      } else if (S.cash < -5000) gameOver({ bill: RENT + wages + loanPay + elec, rent: RENT, wages, elec, loanPay, wk, wkLeft, wkServ, miss });
     } // (random small talk from the landlord/HQ/group chat removed: noise)
     save();
   }
@@ -5177,11 +5182,23 @@ function billWarn() {
   toast('⚠️ ' + msg, 5000); say('billwarn', msg, 0); chat(t('from.hq'), msg + ' ' + t('bills.tapHint'), '🧾'); AU.sfx('bad');
 }
 // losing: say exactly why, with the numbers, before leaving the city
+// Why the run ended, in plain words: the biggest concrete causes from this week's numbers, each with what to do about it.
+function overReasons(w) {
+  const out = [], wk = w.wk || 0;
+  if (w.wages > wk) out.push(t('over.rWages', { w: money(w.wages), e: money(wk) }));
+  if (w.loanPay && w.loanPay >= (w.bill || 0) * 0.2) out.push(t('over.rLoan', { m: money(w.loanPay) }));
+  const top = Object.entries(w.miss || {}).sort((a, b) => b[1] - a[1])[0];
+  if (top && top[1] >= 2) out.push(t('over.rRoom', { n: top[1], room: t('r.' + top[0]) }));
+  if (w.wkLeft >= 3 && w.wkLeft >= (w.wkServ || 0) * 0.3) out.push(t('over.rLeft', { n: w.wkLeft, s: w.wkServ || 0 }));
+  if (w.rent && w.rent > wk * 0.8 && !out.length) out.push(t('over.rRent', { r: money(w.rent), e: money(wk) }));
+  if (!out.length) out.push(t(w.wages > wk ? 'over.tipWages' : 'over.tipEarn'));
+  return out.slice(0, 3);
+}
 function gameOver(why = {}) {
   const r = (a, b) => `<div><span>${a}</span><span>${b}</span></div>`;
   modal(`<div style="font-size:46px">💀</div><h2>${t('over.title')}</h2><p><b>${t('over.why', { m: money(S.cash), lim: money(-5000) })}</b></p>
     <div class="receipt">${why.bill ? r('🧾 ' + t('over.bill'), '-' + money(why.bill)) + r('&nbsp;&nbsp;🏠 ' + t('rent.rent'), '-' + money(why.rent)) + r('&nbsp;&nbsp;👥 ' + t('rent.wages'), '-' + money(why.wages)) + r('&nbsp;&nbsp;⚡ ' + t('bill.elec'), '-' + money(why.elec)) + (why.loanPay ? r('&nbsp;&nbsp;🏦 ' + t('loan.pay'), '-' + money(why.loanPay)) : '') : ''}${why.wk != null ? r('💰 ' + t('over.week'), money(why.wk)) : ''}${r(t('rc.helped'), S.served)}${r(t('rc.days'), S.day)}</div>
-    <p style="font-size:13px">💡 ${t(why.wages > (why.wk || 0) ? 'over.tipWages' : 'over.tipEarn')}</p><p style="font-size:13px">${t('over.p', { n: S.served })}</p>
+    <div style="text-align:left;font-size:13px;margin:8px 0"><b>🔍 ${t('over.wrong')}</b><ul style="margin:4px 0 0 18px;padding:0">${overReasons(why).map((x) => '<li style="margin:3px 0">' + x + '</li>').join('')}</ul></div><p style="font-size:13px">${t('over.p', { n: S.served })}</p>
     <button class="btn g" id="mOk" style="width:100%">${t('over.btn')}</button><button class="btn w" id="mMap" style="width:100%;margin-top:8px">🌍 ${t('over.map')}</button>`);
   $('mOk').onclick = () => { closeModal(); startNew(S.city); };
   $('mMap').onclick = () => { closeModal(); inGame = false; toMap(); };
@@ -5288,7 +5305,7 @@ function startQuick(daily) {
   RNG = daily ? mulberry32(+ds.replace(/-/g, '')) : Math.random;
   S = newState(); S.mode = daily ? 'daily' : 'quick'; S.date = ds; S.cash = 3000; S.city = 'london';
   S.rooms = [{ id: S.nextId++, type: 'nap', size: 'm', x: -3.5, z: -3.5, a: Math.PI / 2 }, { id: S.nextId++, type: 'budget', size: 'm', x: 3.5, z: -3.5, a: 0 }, { id: S.nextId++, type: 'detox', size: 'm', x: -3.5, z: 3.5, a: Math.PI / 2 }];
-  const mk = (role, name, skill, look) => { const c = makeCandidate(role); c.name = name; c.skill = skill; c.id = S.nextId++; if (look) c.look = { ...c.look, ...look }; return c; };
+  const mk = (role, name, skill, look) => { const c = makeCandidate(role); c.alt = false; c.name = name; c.skill = skill; c.id = S.nextId++; if (look) c.look = { ...c.look, ...look }; return c; };
   S.staff = [mk('host', 'Amara Okafor', 3, { skin: SKIN[3], hair: '#1C120C', style: 'curly' }), mk('coach', 'Priya Shah', 3), mk('guide', 'Leo Rossi', 3), mk('guide', 'Hana Ito', 2), mk('maint', 'Sam Brown', 2)];
   startGame();
   chat(t('from.hq'), t('quick.start'), '⏱️'); S.unread = 0; updateBadge();
@@ -6162,7 +6179,7 @@ function startGame() {
 function startNew(city) {
   const prevC = profile().prevCity, prevS = prevC && prevC !== (city || 'london') ? load(prevC) : null; // veterans can come from the last city played
   RNG = Math.random; S = newState(); S.city = city || 'london'; S.cash = CITIES[S.city].cash;
-  const host = makeCandidate('host'); host.skill = 3; host.name = 'Amara Okafor'; host.traits = []; host.str = 'calm'; host.quirk = 'plants'; host.xp = {}; host.wage = 750; host.id = S.nextId++;
+  const host = makeCandidate('host'); host.alt = false; host.skill = 3; host.name = 'Amara Okafor'; host.traits = []; host.str = 'calm'; host.quirk = 'plants'; host.xp = {}; host.wage = 750; host.id = S.nextId++;
   host.look = { skin: SKIN[3], hair: '#1C120C', style: 'curly', tall: 1, wide: 1, glasses: false, nose: false };
   S.staff.push(host);
   startGame();
@@ -6580,7 +6597,7 @@ function swapStaffAvatar(rs) {
   const p = av.userData.p, sp = rs.target;
   if (rs.mode === 'walk') poseWalk(p, 0); else if (rs.mode === 'there') { rs.busyPose = null; if (sp && sp.sit) poseSit(p); else poseStand(p); } else if (sp && sp.sit) poseSit(p); else poseStand(p);
 }
-CHAR.onModel = (role) => { if (role.startsWith('mgr_')) { refreshMgrModel(); return; } if (VIS[role]) { if (role === 'sp_trainer') for (const rs of R.staff) if (rs.data.role === 'trainer' && !rs.av.userData.p.glb) swapStaffAvatar(rs); for (const v of R.visitors) if (v.look.vm === role && !v.av.userData.p.glb) swapVisitorAvatar(v); return; } for (const rs of R.staff) if (rs.data.role === role && !rs.av.userData.p.glb) swapStaffAvatar(rs); };
+CHAR.onModel = (role) => { if (role.startsWith('mgr_')) { refreshMgrModel(); return; } if (/2$/.test(role) && ALT_ROLES.has(role.slice(0, -1))) { for (const rs of R.staff) if (altKey(rs.data) === role) swapStaffAvatar(rs); return; } if (VIS[role]) { if (role === 'sp_trainer') for (const rs of R.staff) if (rs.data.role === 'trainer' && !rs.av.userData.p.glb) swapStaffAvatar(rs); for (const v of R.visitors) if (v.look.vm === role && !v.av.userData.p.glb) swapVisitorAvatar(v); return; } for (const rs of R.staff) if (rs.data.role === role && !rs.av.userData.p.glb) swapStaffAvatar(rs); };
 loadCharacters(MODELS_URL).then((ok) => { if (ok) { if (S) preloadVisitors(S.city); for (const rs of R.staff) if (!(rs.av.userData.p && rs.av.userData.p.glb)) swapStaffAvatar(rs); for (const v of R.visitors) if (!(v.av.userData.p && v.av.userData.p.glb) && CHAR.A.full[v.look && v.look.vm]) swapVisitorAvatar(v); /* anyone who arrived before the models were all in: each model's own swap ran while loading wasn't finished, so it kept the stand-in */ for (const k in portraits) delete portraits[k]; console.info('[chars] GLB avatars ready', CHAR.errors); } });
 
 // ---------------- style showcase (GLB modelled in Blender) ----------------

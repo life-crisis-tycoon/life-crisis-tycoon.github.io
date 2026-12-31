@@ -69,10 +69,12 @@ const pending = new Map();
 export function loadFull(key) {
   if (CHAR.A.full[key]) return Promise.resolve(CHAR.A.full[key]);
   if (pending.has(key)) return pending.get(key);
-  const f = CHAR.man && CHAR.man.visitors && CHAR.man.visitors[key]; if (!f) return Promise.resolve(null);
+  // staff2: the second person for each staff job, fetched only when the game first needs them; they carry their own role clips like the staff
+  const s2 = !!(CHAR.man && CHAR.man.staff2 && CHAR.man.staff2[key]);
+  const f = CHAR.man && ((CHAR.man.visitors && CHAR.man.visitors[key]) || (s2 && CHAR.man.staff2[key])); if (!f) return Promise.resolve(null);
   const url = new URL(CHAR.dir + f, location.href).href;
-  const shared = key === 'anims' ? Promise.resolve(null) : loadFull('anims');
-  const pr = Promise.all([loadGLB(url), shared]).then(([g, sh]) => { if (sh) adaptClips(g, sh, key); CHAR.A.full[key] = g; if (CHAR.onModel && key !== 'anims') CHAR.onModel(key); return g; }).catch((e) => { CHAR.errors.push('vis ' + key + ': ' + (e && e.message)); return null; });
+  const shared = key === 'anims' || s2 ? Promise.resolve(null) : loadFull('anims');
+  const pr = Promise.all([loadGLB(url), shared]).then(([g, sh]) => { if (sh) adaptClips(g, sh, key); CHAR.A.full[key] = g; if (s2) trainClips(); if (CHAR.onModel && key !== 'anims') CHAR.onModel(key); return g; }).catch((e) => { CHAR.errors.push('vis ' + key + ': ' + (e && e.message)); return null; });
   pending.set(key, pr); return pr;
 }
 // shared visitor clips are authored on one skeleton: copy them onto this character, hips height rescaled to its size
