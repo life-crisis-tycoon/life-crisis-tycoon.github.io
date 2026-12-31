@@ -1883,7 +1883,7 @@ function kitFrame(room, frontDoor) {
   const T = (x, z) => ({ x: x * c + z * s, z: -x * s + z * c }), V = (x, z) => ({ x: x * c - z * s, z: x * s + z * c });
   return { w: sw ? D0 : w0, D: sw ? w0 : D0, rho, T, door: room.door ? V(room.door.x, room.door.z) : null };
 }
-const DECO_DIMS = { '@menu': [1.45, 1, 0.08], '@shelf': [3.4, 1, 0.7], '@frame': [0.8, 1, 0.08], '@rug': [1, 0.02, 1] };
+const DECO_DIMS = { '@menu': [1.45, 1, 0.08], '@shelf': [3.4, 1, 0.7], '@frame': [0.8, 1, 0.08], '@rug': [1, 0.02, 1], '@mat': [0.39, 0.03, 1] };
 const DECO = {
   '@menu': (p, it) => { const H = it.h, W = H * 1.45, y = it.y || 1.7; put(rbox(W, H, 0.05, '#E9DCC0', 0.03, { r: 0.8 }), 0, y, 0, p); put(rbox(W - 0.1, H - 0.1, 0.06, '#3B5440', 0.02, { r: 0.95 }), 0, y, 0.004, p);
     put(rbox(W * 0.45, 0.05, 0.065, '#F3EEDC', 0.02, { r: 0.9 }), -W * 0.12, y + H * 0.26, 0.006, p);
@@ -1896,6 +1896,8 @@ const DECO = {
     put(cyl(0.05, 0.04, 0.06, '#F4EEE2', { r: 0.6 }), W * 0.3, y + 0.055, 0.01, p); put(cyl(0.05, 0.04, 0.06, '#9DB38C', { r: 0.6 }), W * 0.3, y + 0.115, 0.01, p); },
   '@frame': (p, it) => { const H = it.h, W = H * 0.8, y = it.y || 1.55; put(rbox(W, H, 0.04, it.c || '#C98A3A', 0.02, { r: 0.7 }), 0, y, 0, p); put(rbox(W - 0.08, H - 0.08, 0.045, '#F4E6CC', 0.01, { r: 0.95 }), 0, y, 0.003, p);
     put(sph(0.09, it.c2 || '#9DB38C', { r: 0.9 }), 0, y - H * 0.05, 0.02, p).scale.z = 0.2; put(rbox(W * 0.5, 0.04, 0.05, it.c2 || '#9DB38C', 0.01, { r: 0.9 }), 0, y - H * 0.3, 0.004, p); },
+  // a clean yoga mat (daylight look): flat rounded sheet in a soft colour with the far end rolled up
+  '@mat': (p, it) => { const l = it.len || 1.6, w = l * 0.39; put(rbox(w, 0.014, l * 0.9, it.c || '#F2A7C3', 0.006, { r: 0.9 }), 0, 0.125, -l * 0.04, p); const rl = cyl(0.045, 0.045, w, it.c || '#F2A7C3', { r: 0.9 }); rl.rotation.z = Math.PI / 2; put(rl, 0, 0.165, l * 0.43, p); },
   '@rug': (p, it) => { const r = (it.len || 1.8) / 2; put(cyl(r, r, 0.015, '#9DB38C', { r: 1 }, 32), 0, 0.14, 0, p); put(cyl(r - 0.1, r - 0.1, 0.018, '#EADBB8', { r: 1 }, 32), 0, 0.142, 0, p); put(cyl(r - 0.28, r - 0.28, 0.02, '#D9A877', { r: 1 }, 32), 0, 0.144, 0, p); put(cyl(r - 0.4, r - 0.4, 0.022, '#EADBB8', { r: 1 }, 32), 0, 0.146, 0, p); },
 };
 const ROOM_MAP = () => GC.roomMap || (GC.roomMap = canvasTex(512, 320, (c, W, H) => { c.fillStyle = '#EFE3C4'; c.fillRect(0, 0, W, H); let sd = 11; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
@@ -2074,7 +2076,8 @@ function yogaKit(g, cx, cz, room) {
   L.push({ p: 'k_speaker', h: 0.85, x: -dl / 2 - 0.4, z: bz + 0.35, rot: 0.3 }, { p: 'k_bowl', h: 0.22, x: dl / 2 + 0.3, z: bz + 0.35, rot: 0, solid: false });
   const n = seatsN(room), cols = ['k_matpink', 'k_matblue', 'k_matyellow', 'k_matpurple', 'k_mat', 'k_matpink'];
   const xs = n <= 2 ? [-0.55, 0.55] : n === 3 ? [-1.05, 0, 1.05] : [-1.5, -0.5, 0.5, 1.5], mz = S ? 0.55 : 0.5, ml = S ? 1.45 : 1.6;
-  for (let i = 0; i < n; i++) { L.push({ p: cols[i], len: ml, x: xs[i], z: mz, rot: 0, solid: false }); const q = W(xs[i], mz + 0.15); room.spots.push({ x: q.x, z: q.z, rot: Math.PI + F.rho, sit: true, y: 0.02, busy: null }); }
+  const matC = ['#F2A7C3', '#8FC1D9', '#F6D27A', '#C9B3E6', '#9ED6C0', '#F2A7C3']; // daylight: clean pastel mats instead of the crumpled, dark-shaded scanned ones
+  for (let i = 0; i < n; i++) { L.push(LOOK_DAY ? { p: '@mat', c: matC[i], len: ml, x: xs[i], z: mz, rot: 0, solid: false } : { p: cols[i], len: ml, x: xs[i], z: mz, rot: 0, solid: false }); const q = W(xs[i], mz + 0.15); room.spots.push({ x: q.x, z: q.z, rot: Math.PI + F.rho, sit: true, y: 0.02, busy: null }); }
   if (!S) { L.push({ p: 'k_towels', len: 1.1, wall: 'right', u: -1.3 }, { p: 'k_lemon', h: 1.4, x: rx - 0.66, z: D / 2 - 0.55, rot: 0 });
     L.push({ p: 'k_rug', len: 1.3, x: lx + 0.95, z: D / 2 - 0.95, rot: 0, solid: false }, { p: 'k_teatable', len: 0.6, x: lx + 0.95, z: D / 2 - 0.95, rot: 0 });
     L.push({ p: 'k_cushion', len: 0.5, x: lx + 0.4, z: D / 2 - 1.35, rot: 0, solid: false, tint: '#7FC8B8' }, { p: 'k_cushion', len: 0.5, x: lx + 1.5, z: D / 2 - 0.55, rot: 0, solid: false, tint: '#E9B949' });
