@@ -473,6 +473,7 @@ export function t(key, vars) {
   let s = null; if (vars && vars.g) s = DICT[lang][key + '.' + vars.g];
   if (s == null) s = DICT[lang][key]; if (s == null) s = en[key]; if (s == null) return key;
   if (typeof s === 'string' && s.indexOf('{') >= 0) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+  if (typeof s === 'string' && vars.name) s = s.replace(/\b(Boss|Jefe|Chefe) \1\b/g, '$1').replace('ボスボス', 'ボス').replace('보스 보스', '보스'); // the default boss name next to the word Boss
   return s;
 }
 export function tList(key) { const v = DICT[lang][key] || en[key]; return Array.isArray(v) ? v : [v]; }

@@ -4853,7 +4853,7 @@ let chatTab = 'staff';
 function chatCat(m) {
   const f = String(m.from || ''), k = m.act && m.act.k;
   if (k === 'wait' || k === 'noRoom' || f.startsWith(t('from.review')) || f.startsWith('🤳')) return 'vis';
-  if (k === 'tired' || k === 'needStaff' || f.includes(' · ') || f === t('pep.from', { name: MGR.name }) || S.staff.some((st) => st.name === f)) return 'staff';
+  if (k === 'tired' || k === 'needStaff' || f.includes(' · ') || f === t('pep.from', { name: mgrN() }) || S.staff.some((st) => st.name === f)) return 'staff';
   return 'other';
 }
 let ICONS_ALL = (() => { try { return localStorage.getItem('ahq_icons') === 'all'; } catch (e) { return false; } })();
@@ -4899,7 +4899,7 @@ const ACTS = {
       ]; } },
   wait: { live: (a) => !!visById(a.id),
     opts: (a) => { const v = visById(a.id); return [
-      { id: 'mgr', main: true, label: '⭐ ' + t('ct.w.mgr', { name: MGR.name }), ok: !(S.mgrCd > 0), reply: t('ct.w.mgrR'), run: () => { mgrGo({ kind: 'v', v }); return 'leave'; } },
+      { id: 'mgr', main: true, label: '⭐ ' + t('ct.w.mgr', { name: mgrN() }), ok: !(S.mgrCd > 0), reply: t('ct.w.mgrR'), run: () => { mgrGo({ kind: 'v', v }); return 'leave'; } },
       { id: 'matcha', label: '🍵 ' + t('ct.w.matcha', { m: money(15) }), ok: cafeOpen() && S.cash >= 15, hide: !hasRoom('cafe'), reply: t('ct.w.matchaR'), run: () => { S.cash -= 15; v.pat = Math.min(1, v.pat + 0.35); floatAt(v.av.position, '🍵💛'); } },
       { id: 'prio', label: '🎟️ ' + t('ct.w.prio'), reply: t('ct.w.prioR'), run: () => { v.prio = true; v.pat = Math.min(1, v.pat + 0.15); for (const o of R.visitors) if (o !== v && o.state === 'wait' && o.target === v.target) o.pat = Math.max(0.05, o.pat - 0.06); } },
       { id: 'sorry', label: '🙏 ' + t('ct.w.sorry'), reply: t('ct.w.sorryR'), run: () => { v.pat = Math.min(1, v.pat + 0.12); } },
@@ -4940,7 +4940,7 @@ function renderVCard() {
   <div class="bar" style="height:8px;margin-top:6px"><i style="width:${Math.round(v.pat * 100)}%;background:${v.pat > 0.5 ? '#7ACB4E' : v.pat > 0.25 ? '#FFB800' : '#E5484D'}"></i></div>
   <div class="vgrid"><span>${mood} · ${Math.round(v.pat * 100)}%</span><span>⏱️ ${wt}</span><span>💵 ${t('vc.spent', { m: money(v.spent || 0) })}</span><span>${v.known && !isMystK(v.prob) ? '💰 ' + t('vc.fee', { m: money(feeFor(v)) }) : '💰 ?'}</span><span class="neg">⚠️ ${t('vc.leave', { n: leaveCost(v) })}</span></div>
   <div class="vthought">💬 “${vThought(v)}”</div>
-  <div class="vbtns">${v.state === 'wait' && need && !built ? `<button class="btn g" id="vBuild">${t('v.build', { room: rn(need) })}</button>` : ''}${['wait', 'toWait'].includes(v.state) && others.length ? others.slice(0, 2).map((r) => `<button class="btn w" data-redir="${r.id}">↪ ${rn(r.type)}${roomNo(r)} (👥${roomQ(r.id).length})</button>`).join('') : ''}${!['exit', 'angry'].includes(v.state) && R.mgr ? `<button class="btn y" id="vMgr" ${S.mgrCd > 0 ? 'disabled' : ''}>⭐ ${S.mgrCd > 0 ? Math.ceil(S.mgrCd) + 's' : t('vc.send', { name: MGR.name })}</button>` : ''}</div>`;
+  <div class="vbtns">${v.state === 'wait' && need && !built ? `<button class="btn g" id="vBuild">${t('v.build', { room: rn(need) })}</button>` : ''}${['wait', 'toWait'].includes(v.state) && others.length ? others.slice(0, 2).map((r) => `<button class="btn w" data-redir="${r.id}">↪ ${rn(r.type)}${roomNo(r)} (👥${roomQ(r.id).length})</button>`).join('') : ''}${!['exit', 'angry'].includes(v.state) && R.mgr ? `<button class="btn y" id="vMgr" ${S.mgrCd > 0 ? 'disabled' : ''}>⭐ ${S.mgrCd > 0 ? Math.ceil(S.mgrCd) + 's' : t('vc.send', { name: mgrN() })}</button>` : ''}</div>`;
   if ($('vcard')._h === html) return; $('vcard')._h = html; $('vcard').innerHTML = html;
   $('vClose').onclick = () => selectVisitor(null); if ($('vInfo')) $('vInfo').onclick = () => probCard(v.prob, false);
   const vb = $('vBuild'); if (vb) vb.onclick = () => { selectVisitor(null); openSize(pr.room); };
@@ -5334,7 +5334,9 @@ function loadMgr() { try { const m = JSON.parse(localStorage.getItem('ahq_mgr'))
 function saveMgr(m) { try { localStorage.setItem('ahq_mgr', JSON.stringify(m)); } catch (e) {} }
 const MGR_MODELS = ['mgr_f', 'mgr_h', 'mgr_f2', 'mgr_h2'];
 function defaultModel(m) { const dark = SKIN.indexOf(m.skin) >= 3; return (m.pron === 'm' ? 'mgr_h' : 'mgr_f') + (dark ? '2' : ''); }
-let MGR = loadMgr() || Object.assign(randomMgr(), { name: 'Boss' }); if (!MGR.model) MGR.model = defaultModel(MGR); if (MGR.pron !== 'm' && MGR.pron !== 'f') MGR.pron = MGR.model.startsWith('mgr_h') ? 'm' : 'f';
+let MGR = loadMgr() || Object.assign(randomMgr(), { name: '', pron: 'n' }); if (!MGR.model) MGR.model = defaultModel(MGR); if (MGR.pron !== 'm' && MGR.pron !== 'f' && MGR.pron !== 'n') MGR.pron = 'n';
+// the player is simply "the Boss" (no character any more): a name only if one was chosen in an older version
+const mgrN = () => (MGR.name && MGR.name !== 'Boss' ? MGR.name : t('mgr.boss'));
 function mgrLook(m) {
   const c = m.ocol, L = { skin: m.skin, hair: m.hair, style: m.style, glasses: m.glasses, wide: BODY[m.body] || 1, tall: HEIGHT[m.height] || 1, shirt: c, pants: '#2F3A52', shoes: '#2A2A2E' };
   L.outfit = m.outfit; L.model = m.model;
@@ -5346,15 +5348,9 @@ function mgrLook(m) {
   if (m.outfit === 'cardigan') Object.assign(L, { inner: '#F4EFE6', pants: '#8A9AB0', shoes: '#8B6A45' });
   return L;
 }
-function mgrPortrait() {
-  const key = 'mgr' + JSON.stringify(MGR); if (portraits[key]) return portraits[key];
-  pScene.background = new THREE.Color('#FFE9A8');
-  const L = mgrLook(MGR); const p = person(L, 'manager'); p.rotation.y = 0.25; pScene.add(p);
-  if (p.userData.p.glb) p.userData.p.anim.update(0.05); p.updateMatrixWorld(true); const hy = p.userData.p.head.getWorldPosition(new THREE.Vector3()).y + 0.04;
-  pCam.position.set(0.15, hy + 0.1, 2.3); pCam.lookAt(0, hy - 0.18, 0);
-  portraitR.render(pScene, pCam); portraits[key] = portraitR.domElement.toDataURL('image/jpeg', 0.85); pScene.remove(p);
-  return portraits[key];
-}
+// the boss bubble shows an emblem, not a person: a gold badge with a white clipboard and a tick
+const MGR_EMBLEM = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD66B"/><stop offset="1" stop-color="#F2A93B"/></linearGradient></defs><circle cx="50" cy="50" r="50" fill="url(#g)"/><rect x="29" y="24" width="42" height="54" rx="7" fill="#fff"/><rect x="40" y="18" width="20" height="12" rx="4" fill="#2D3748"/><path d="M38 52l8 8 16-17" fill="none" stroke="#1E9E56" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>');
+function mgrPortrait() { return MGR_EMBLEM; }
 const MGR_SPOTS = [{ x: 3.6, z: 1.3 }, { x: 1.8, z: 2.4 }, { x: 4.4, z: 3.0 }, { x: 2.6, z: 5.4 }, { x: 5.6, z: 2.2 }];
 function spawnManager() {
   const sp = mgrSpot(); const av = person(mgrLook(MGR), 'manager'); av.position.set(sp.x, 0.1, sp.z); av.rotation.y = Math.PI / 4; scene.add(av);
@@ -5396,7 +5392,7 @@ function pepTalk() {
   if (S.pepCd > 0) { toast(t('pep.cd', { s: Math.ceil(S.pepCd) }), 1200); return; }
   S.pepT = 30; S.pepCd = 120; S.pepUsed = true; R.mgr.cheer = 1.6;
   toast('📣 ' + t('pep.go'), 2200);
-  chat(t('pep.from', { name: MGR.name }), crnd(tList('pep.lines')), '📣', { fun: true });
+  chat(t('pep.from', { name: mgrN() }), crnd(tList('pep.lines')), '📣', { fun: true });
   for (const rs of R.staff) floatAt(rs.av.position, '💪');
 }
 function updatePep() {
@@ -5508,7 +5504,7 @@ function updateTut() {
     if (tutDrawn !== S.tut) {
       tutDrawn = S.tut; tutPre = !!(st.done && st.done()); const showOk = st.ok || tutPre;
       $('tutImg').src = amaraImg();
-      $('tutText').textContent = t(st.k, { name: MGR.name, g: MGR.pron });
+      $('tutText').textContent = t(st.k, { name: mgrN(), g: MGR.pron });
       $('tutBtns').innerHTML = (S.tut < TUT.length - 1 ? `<button class="w" id="tutSkip">${t('tut.skip')}</button>` : '') + (showOk ? `<button class="g" id="tutOk">${t('tut.ok')}</button>` : '');
       const sk = $('tutSkip'); if (sk) sk.onclick = finishTut;
       const ok = $('tutOk'); if (ok) ok.onclick = () => { S.tut++; tutDrawn = null; if (S.tut >= TUT.length) finishTut(); };
@@ -5523,7 +5519,7 @@ function updateTut() {
   if (tipShown) { if (tipShown.target && !blocked) placeArrow(ar, $(tipShown.target).getBoundingClientRect()); if (!tipShown.ok) tipT -= 1 / 60; if (tipT <= 0 || (blocked && !tipShown.ok)) { el.classList.remove('on'); tipShown = null; } else if (blocked) { el.classList.remove('on'); ar.style.display = 'none'; if (tipShown.target && sheetPaused) tipShown = null; } else el.classList.add('on'); return; }
   if (!blocked && tipQ.length) {
     tipShown = tipQ.shift(); tipT = 5.5;
-    $('tutImg').src = amaraImg(); $('tutText').textContent = t('tip.' + tipShown.k, { name: MGR.name, g: MGR.pron });
+    $('tutImg').src = amaraImg(); $('tutText').textContent = t('tip.' + tipShown.k, { name: mgrN(), g: MGR.pron });
     $('tutBtns').innerHTML = tipShown.ok ? `<button class="g" id="tipX">${t('tut.ok')}</button>` : `<button class="w" id="tipX">✕</button>`; $('tipX').onclick = () => { el.classList.remove('on'); ar.style.display = 'none'; tipShown = null; };
     el.classList.add('on');
   }
@@ -5866,7 +5862,7 @@ function showWrapped(auto) {
   const aw = awards(); if (auto) addKudos(aw.length * 5);
   const line = (e, k, v) => `<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed rgba(255,255,255,.35)"><span>${e} ${t(k)}</span><b style="text-align:right">${v}</b></div>`;
   const html = `<div style="background:linear-gradient(160deg,#16963C,#1F74C4 70%,#7F68C9);color:#fff;border-radius:22px;padding:16px 16px 12px;text-align:left;margin:-6px -4px 0">
-    <div style="font:700 13px Nunito;opacity:.85">${t('city.london')} · ${dayN(S.day)} · Boss ${MGR.name}</div><div style="font:700 28px Fredoka;line-height:1.1;margin:4px 0 8px">🎁 ${t('wr.title')}</div>
+    <div style="font:700 13px Nunito;opacity:.85">${t('city.london')} · ${dayN(S.day)} · ${t('pep.from', { name: mgrN() })}</div><div style="font:700 28px Fredoka;line-height:1.1;margin:4px 0 8px">🎁 ${t('wr.title')}</div>
     ${line('🙂', 'wr.helped', S.served)}${line('🏆', 'wr.topProb', tp ? pn(tp[0]) + ' ×' + tp[1] : '—')}${line('🚪', 'wr.topRoom', tr ? rn(tr[0]) : '—')}${line('🌟', 'wr.mvp', mvp ? mvp.name : '—')}${line('💵', 'wr.earned', money(S.earned))}${line('🐀', 'wr.rats', SS.chased || 0)}
     <div style="font:700 17px Fredoka;margin:10px 0 4px">🏅 ${t('wr.awards')}</div>${aw.map((k) => `<div style="background:rgba(255,255,255,.16);border-radius:12px;padding:6px 10px;margin:4px 0;font-weight:800">🏅 ${t('aw.' + k)}</div>`).join('')}
     ${auto ? `<div style="font-weight:800;margin-top:6px">+${aw.length * 5} Kudos ✨</div>` : ''}</div>
@@ -6189,7 +6185,7 @@ function startNew(city) {
   if (tutSeen) chat('Amara · ' + roleN('host'), t('start.amara'), '👋', { fun: true });
   S.unread = 1; updateBadge(); save();
   let tutDone = false; try { tutDone = localStorage.getItem('ahq_tut_done') === '1'; } catch (e) {}
-  modal(`<img src="${amaraImg()}" style="width:84px;height:84px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 0 var(--sh)"><h2>${t('tut.askT')}</h2><p>${t('tut.askP', { name: MGR.name, g: MGR.pron })}</p><div class="row2" style="margin-top:12px"><button class="btn y" id="tNo">${t('tut.askNo')}</button><button class="btn g" id="tYes">${t('tut.askYes')}</button></div>`);
+  modal(`<img src="${amaraImg()}" style="width:84px;height:84px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 0 var(--sh)"><h2>${t('tut.askT')}</h2><p>${t('tut.askP', { name: mgrN(), g: MGR.pron })}</p><div class="row2" style="margin-top:12px"><button class="btn y" id="tNo">${t('tut.askNo')}</button><button class="btn g" id="tYes">${t('tut.askYes')}</button></div>`);
   $('tYes').onclick = () => { closeModal(); landlord(); S.tut = 0; tutDrawn = null; S.unread = 0; updateBadge(); };
   $('tNo').onclick = () => { closeModal(); landlord(); try { localStorage.setItem('ahq_tut_done', '1'); } catch (e) {} chat('Amara · ' + roleN('host'), t('start.amara'), '👋', { fun: true }); toast(t('start.toast')); };
   if (tutDone) $('tYes').className = 'btn w';
@@ -6373,7 +6369,7 @@ function openBrief() {
 function resetCareer() { for (const c of Object.keys(CITIES)) localStorage.setItem(saveKey(c), 'null'); localStorage.setItem('ahq_unlock', '0'); const p = profile(); p.stars = {}; p.last = 'london'; p.reset = Date.now(); localStorage.setItem('ahq_profile', JSON.stringify(p)); }
 $('bContinue').onclick = showMap;
 $('bNew').onclick = () => {
-  const go = () => { resetCareer(); mapCity = 'london'; openCreate('map'); }; // every new career starts by creating (or tweaking) the manager
+  const go = () => { resetCareer(); mapCity = 'london'; showMap(); }; // straight to the map: the boss is the player, no character to create
   if (Object.keys(CITIES).some((c) => load(c))) { modal(`<div style="font-size:44px">🧹</div><h2>${t('new.confirmT')}</h2><p>${t('new.confirmP')}</p><div class="row2" style="margin-top:10px"><button class="btn y" id="nNo">${t('new.no')}</button><button class="btn g" id="nYes">${t('new.yes')}</button></div>`); $('nNo').onclick = closeModal; $('nYes').onclick = () => { closeModal(); go(); }; }
   else go();
 };
@@ -6410,7 +6406,7 @@ function mgrGo(task, auto) {
   if (task.kind === 'v') { const p = task.v.av.position; dest = { x: p.x + 0.55, z: p.z + 0.35 }; }
   else if (task.kind === 'room') { const r = R.rooms[task.id]; dest = doorPt(r.def, -0.9); }
   else { const d = deskSpot(); dest = { x: d.x + 0.9, z: d.z - 0.3 }; }
-  setPath(M, findPath(M.av.position, dest)); if (!auto) toast('⭐ ' + t('mg.onWay', { name: MGR.name }), 1600);
+  setPath(M, findPath(M.av.position, dest)); if (!auto) toast('⭐ ' + t('mg.onWay', { name: mgrN() }), 1600);
 }
 function mgrArrive() {
   const M = R.mgr, tk = M.task; if (!tk) return;
@@ -6429,7 +6425,7 @@ function mgrArrive() {
 function openMgr() {
   if (!inGame || !R.mgr) return; selectVisitor(null);
   const pc = S.pepCd > 0 ? Math.ceil(S.pepCd) : 0, mc = S.mgrCd > 0 ? Math.ceil(S.mgrCd) : 0;
-  openSheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="${mgrPortrait()}" style="width:58px;height:58px;border-radius:50%;border:3px solid var(--gold-b)"><div><h2 style="margin:0">${MGR.name}</h2><p class="sub" style="margin:0">${t('mg.sub', { g: MGR.pron })}</p></div></div>
+  openSheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="${mgrPortrait()}" style="width:58px;height:58px;border-radius:50%;border:3px solid var(--gold-b)"><div><h2 style="margin:0">${mgrN()}</h2><p class="sub" style="margin:0">${t('mg.sub', { g: MGR.pron })}</p></div></div>
   <div class="opt w"><div class="oi" style="background:#FFF3C4">📣</div><div class="ot"><b>${t('pep.btn')}</b><div>${t('pep.go')}</div></div><button class="btn g" id="mgPep" ${pc ? 'disabled' : ''}>${pc ? pc + 's' : t('mg.do')}</button></div>
   <div class="opt w"><div class="oi" style="background:#FFE1DC">🎯</div><div class="ot"><b>${t('mg.go')}</b><div>${t('mg.goD')}</div></div><button class="btn g" id="mgGo" ${mc ? 'disabled' : ''}>${mc ? mc + 's' : t('mg.do')}</button></div>
   <div class="opt w"><div class="oi" style="background:#FFF8E0">🚶</div><div class="ot"><b>${t('mg.auto')}</b><div>${t('mg.autoD')}</div></div><button class="btn ${S.mgrAuto !== false ? 'g' : 'y'}" id="mgAuto">${S.mgrAuto !== false ? t('mg.on') : t('mg.off')}</button></div>`);
@@ -6500,7 +6496,7 @@ function roomQueueHtml(room) {
   h += q.length ? `<div class="chips">${q.slice(0, 12).map(vChip).join('')}</div>` : `<div class="msg">${t('rq.empty')}</div>`;
   if (q.length >= 2 && others.length) h += `<button class="btn g" id="rqSplit" style="width:100%;margin-top:8px">↔️ ${t('rq.split', { room: rn(room.type) + roomNo(others[0]) })}</button>`;
   else if (q.length >= 4 && !others.length) h += `<div class="msg">💡 ${t('rq.tip', { room: rn(room.type) })}</div>`;
-  if (ROOMS[room.type].role) h += `<button class="btn w" id="rqMgr" style="width:100%;margin-top:8px" ${S.mgrCd > 0 ? 'disabled' : ''}>⭐ ${t('rq.mgr', { name: MGR.name })}</button>`;
+  if (ROOMS[room.type].role) h += `<button class="btn w" id="rqMgr" style="width:100%;margin-top:8px" ${S.mgrCd > 0 ? 'disabled' : ''}>⭐ ${t('rq.mgr', { name: mgrN() })}</button>`;
   return h;
 }
 function bindRoomQueue(room) {
@@ -6526,7 +6522,7 @@ function vThought(v) {
   if (v.pat < 0.3) return t('th.long');
   if (['queue', 'toQueue'].includes(v.state) && DQ(v.desk || 0).length > 4) return t('th.line');
   if ((S.price || 1) > 1.2) return t('th.price');
-  if (inAura(v.av.position)) return t('th.boss', { name: MGR.name });
+  if (inAura(v.av.position)) return t('th.boss', { name: mgrN() });
   return v.pat > 0.7 ? t('th.good') : t('th.ok');
 }
 // ---------------- save / restore visitors ----------------
