@@ -819,7 +819,7 @@ ko: {
 
 export const EXTRA16 = {
 en: {
-  'sz.cap': '{n} places', 'plot.refund': 'New plot layout: {n} room(s) didn’t fit and were refunded.',
+  'sz.cap': '{n} seat(s)', 'plot.refund': 'New plot layout: {n} room(s) didn’t fit and were refunded.',
   'mg.cd': 'The boss is catching their breath… {s}s', 'mg.onWay': '{name} is on the way!', 'mg.late': 'Too late, they’re gone.', 'mg.sub': 'No office: the boss works on the floor.',
   'mg.do': 'Go', 'mg.go': 'Step in', 'mg.goD': 'Tap a visitor (calms them, skips the line), a room (×1.6 speed 25s) or the desk (×2 check-ins 25s).', 'mg.aura': 'Boss zone', 'mg.auraD': 'Where the boss stands: staff +15% speed, visitors 25% calmer around them.', 'mg.place': 'Place',
   'mg.pickGo': 'Tap a visitor, a room or the desk', 'mg.pickAura': 'Tap a free spot on the floor', 'mg.pickNone': 'Tap a visitor, a staffed room or the desk', 'mg.pickBad': 'Pick a free spot inside the HQ',
@@ -830,7 +830,7 @@ en: {
   'th.happy': 'That actually helped. Bye!', 'th.gone': 'I’m done. One star.', 'th.em': 'It’s urgent, please hurry!', 'th.loo': 'Where’s the toilet?! Asking for… me.', 'th.noRoom': 'There’s no {room} here?!', 'th.power': 'Lights out. Great.', 'th.rats': 'Was that a… rat?', 'th.dirty': 'It’s a bit gross in here.', 'th.noHost': 'Is anyone at the desk?', 'th.noStaff': 'The {room} has nobody in it…', 'th.long': 'I’ve been waiting forever.', 'th.line': 'This line is endless.', 'th.price': 'Pricey for what it is.', 'th.boss': '{name} is right here, feels safe.', 'th.good': 'Good vibes here.', 'th.ok': 'Fine. Let’s get this fixed.',
 },
 fr: {
-  'sz.cap': '{n} places', 'plot.refund': 'Nouveau plan du terrain : {n} salle(s) ne rentraient plus et ont été remboursées.',
+  'sz.cap': '{n} place(s)', 'plot.refund': 'Nouveau plan du terrain : {n} salle(s) ne rentraient plus et ont été remboursées.',
   'mg.cd': 'Le boss reprend son souffle… {s} s', 'mg.onWay': '{name} arrive !', 'mg.late': 'Trop tard, la personne est partie.', 'mg.sub': 'Pas de bureau : le boss travaille sur le terrain.',
   'mg.do': 'Go', 'mg.go': 'Intervenir', 'mg.goD': 'Touche un visiteur (le calme, passe devant), une salle (vitesse ×1,6 pendant 25 s) ou l’accueil (×2 pendant 25 s).', 'mg.aura': 'Zone du boss', 'mg.auraD': 'Là où se tient le boss : équipe +15 % de vitesse, visiteurs 25 % plus patients autour.', 'mg.place': 'Placer',
   'mg.pickGo': 'Touche un visiteur, une salle ou l’accueil', 'mg.pickAura': 'Touche un endroit libre au sol', 'mg.pickNone': 'Touche un visiteur, une salle avec personnel ou l’accueil', 'mg.pickBad': 'Choisis un endroit libre dans le QG',
@@ -841,7 +841,7 @@ fr: {
   'th.happy': 'Ça m’a vraiment aidé. Ciao !', 'th.gone': 'J’abandonne. Une étoile.', 'th.em': 'C’est urgent, vite !', 'th.loo': 'Où sont les toilettes ?!', 'th.noRoom': 'Il n’y a pas de {room} ici ?!', 'th.power': 'Plus de lumière. Génial.', 'th.rats': 'C’était… un rat ?', 'th.dirty': 'C’est un peu crade ici.', 'th.noHost': 'Il y a quelqu’un à l’accueil ?', 'th.noStaff': 'Personne dans la salle {room}…', 'th.long': 'Ça fait une éternité que j’attends.', 'th.line': 'Cette file n’en finit pas.', 'th.price': 'Un peu cher pour ce que c’est.', 'th.boss': '{name} est là, ça rassure.', 'th.good': 'Bonne ambiance ici.', 'th.ok': 'Ok. On règle ça.',
 },
 es: {
-  'sz.cap': '{n} plazas', 'plot.refund': 'Nuevo plano: {n} sala(s) no cabían y se reembolsaron.',
+  'sz.cap': '{n} plaza(s)', 'plot.refund': 'Nuevo plano: {n} sala(s) no cabían y se reembolsaron.',
   'mg.cd': 'El jefe recupera el aliento… {s} s', 'mg.onWay': '¡{name} va para allá!', 'mg.late': 'Demasiado tarde, se fue.', 'mg.sub': 'Sin despacho: el jefe trabaja en planta.',
   'mg.do': 'Ir', 'mg.go': 'Intervenir', 'mg.goD': 'Toca un visitante (lo calma, se salta la fila), una sala (×1,6 durante 25 s) o la recepción (×2 durante 25 s).', 'mg.aura': 'Zona del jefe', 'mg.auraD': 'Donde está el jefe: equipo +15 % de velocidad, visitantes 25 % más pacientes.', 'mg.place': 'Colocar',
   'mg.pickGo': 'Toca un visitante, una sala o la recepción', 'mg.pickAura': 'Toca un sitio libre en el suelo', 'mg.pickNone': 'Toca un visitante, una sala con personal o la recepción', 'mg.pickBad': 'Elige un sitio libre dentro del HQ',
@@ -852,7 +852,7 @@ es: {
   'th.happy': 'Me ayudó de verdad. ¡Chao!', 'th.gone': 'Me rindo. Una estrella.', 'th.em': '¡Es urgente, rápido!', 'th.loo': '¡¿Dónde está el baño?!', 'th.noRoom': '¿¡No hay {room} aquí!?', 'th.power': 'Sin luz. Genial.', 'th.rats': '¿Eso era… una rata?', 'th.dirty': 'Esto está un poco sucio.', 'th.noHost': '¿Hay alguien en recepción?', 'th.noStaff': 'No hay nadie en {room}…', 'th.long': 'Llevo una eternidad esperando.', 'th.line': 'Esta fila no se acaba.', 'th.price': 'Caro para lo que es.', 'th.boss': '{name} está aquí, da confianza.', 'th.good': 'Buen ambiente aquí.', 'th.ok': 'Vale. A arreglar esto.',
 },
 pt: {
-  'sz.cap': '{n} lugares', 'plot.refund': 'Novo terreno: {n} sala(s) não cabiam e foram reembolsadas.',
+  'sz.cap': '{n} lugar(es)', 'plot.refund': 'Novo terreno: {n} sala(s) não cabiam e foram reembolsadas.',
   'mg.cd': 'O chefe está recuperando o fôlego… {s} s', 'mg.onWay': '{name} está a caminho!', 'mg.late': 'Tarde demais, foi embora.', 'mg.sub': 'Sem escritório: o chefe trabalha no salão.',
   'mg.do': 'Ir', 'mg.go': 'Intervir', 'mg.goD': 'Toque num visitante (acalma, fura a fila), numa sala (×1,6 por 25 s) ou na recepção (×2 por 25 s).', 'mg.aura': 'Zona do chefe', 'mg.auraD': 'Onde o chefe fica: equipe +15 % de velocidade, visitantes 25 % mais pacientes.', 'mg.place': 'Posicionar',
   'mg.pickGo': 'Toque num visitante, numa sala ou na recepção', 'mg.pickAura': 'Toque num lugar livre no chão', 'mg.pickNone': 'Toque num visitante, numa sala com equipe ou na recepção', 'mg.pickBad': 'Escolha um lugar livre dentro do HQ',
@@ -863,7 +863,7 @@ pt: {
   'th.happy': 'Ajudou mesmo. Tchau!', 'th.gone': 'Desisto. Uma estrela.', 'th.em': 'É urgente, rápido!', 'th.loo': 'Cadê o banheiro?!', 'th.noRoom': 'Não tem {room} aqui?!', 'th.power': 'Sem luz. Ótimo.', 'th.rats': 'Aquilo era… um rato?', 'th.dirty': 'Tá meio sujo aqui.', 'th.noHost': 'Tem alguém na recepção?', 'th.noStaff': 'Não tem ninguém na {room}…', 'th.long': 'Estou esperando há séculos.', 'th.line': 'Essa fila não acaba.', 'th.price': 'Caro pelo que é.', 'th.boss': '{name} está aqui, dá segurança.', 'th.good': 'Clima bom aqui.', 'th.ok': 'Beleza. Vamos resolver.',
 },
 de: {
-  'sz.cap': '{n} Plätze', 'plot.refund': 'Neuer Grundriss: {n} Raum/Räume passten nicht und wurden erstattet.',
+  'sz.cap': '{n} Platz/Plätze', 'plot.refund': 'Neuer Grundriss: {n} Raum/Räume passten nicht und wurden erstattet.',
   'mg.cd': 'Der Boss holt Luft… {s} s', 'mg.onWay': '{name} ist unterwegs!', 'mg.late': 'Zu spät, schon weg.', 'mg.sub': 'Kein Büro: der Boss arbeitet vor Ort.',
   'mg.do': 'Los', 'mg.go': 'Eingreifen', 'mg.goD': 'Tippe auf Besucher (beruhigt, kommt vor), einen Raum (×1,6 für 25 s) oder den Empfang (×2 für 25 s).', 'mg.aura': 'Boss-Zone', 'mg.auraD': 'Wo der Boss steht: Team +15 % schneller, Besucher 25 % geduldiger.', 'mg.place': 'Platzieren',
   'mg.pickGo': 'Tippe auf Besucher, Raum oder Empfang', 'mg.pickAura': 'Tippe auf eine freie Stelle', 'mg.pickNone': 'Tippe auf Besucher, besetzten Raum oder Empfang', 'mg.pickBad': 'Wähle eine freie Stelle im HQ',
