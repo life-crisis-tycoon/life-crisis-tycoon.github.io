@@ -453,7 +453,7 @@ function attachHandProps(av, key) {
 // instead of every frame); each one stands on a soft round contact shadow instead
 const PHONE = MOBILE || GFX.low;
 function phoneGround(a) { if (!PHONE) return; a.updateMatrixWorld(true); a.traverse((c) => { if (c.isMesh) c.castShadow = false; }); const ws = a.getWorldScale(new THREE.Vector3()).x || 1;
-  const b = new THREE.Mesh(GC.aoPlane || (GC.aoPlane = new THREE.PlaneGeometry(1, 1)), aoMat('aoBlob', AO_BLOB())); b.rotation.x = -Math.PI / 2; b.scale.set(0.62 / ws, 0.62 / ws, 1); b.position.y = 0.012 / ws; b.renderOrder = 1; b.userData.charBlob = true; a.add(b); }
+  const b = new THREE.Mesh(GC.aoPlane || (GC.aoPlane = new THREE.PlaneGeometry(1, 1)), aoMat('aoBlob', AO_BLOB())); b.rotation.x = -Math.PI / 2; b.scale.set(0.72 / ws, 0.72 / ws, 1); b.position.y = 0.012 / ws; b.renderOrder = 1; b.userData.charBlob = true; a.add(b); }
 function person(o, kind) {
   if (kind && canGLB(kind, outfitKey(kind, o))) { try { const a = makeGLBAvatar(o, kind, outfitKey(kind, o)); a.scale.multiplyScalar(CHAR_BOOST); if (o && o.vm && HAND_PROPS[o.vm]) attachHandProps(a, o.vm); phoneGround(a); return a; } catch (e) { CHAR.errors.push('avatar ' + e.message); } }
   return proceduralPerson(o);
@@ -5146,7 +5146,7 @@ function loop(now) {
   if (scMixer) scMixer.update(rdt);
   if (CHAR.active.size) updateCharacters(inGame && loop.held ? rdt : rdt * (inGame ? (speedMul || 0) : 1), inGame && loop.held); /* held or paused: walkers freeze, everyone else keeps breathing / idling in real time */ // while the game is held (menu, build mode) walkers stop mid-stride instead of marching on the spot
   if (creating) renderPreview(now);
-  if (PHONE) { renderer.shadowMap.autoUpdate = false; if (!((loop.sf = (loop.sf || 0) + 1) % 20)) renderer.shadowMap.needsUpdate = true; } // phones: static shadows, refreshed ~3 times a second
+  if (PHONE) { renderer.shadowMap.autoUpdate = false; if (!((loop.sf = (loop.sf || 0) + 1) % 20)) { renderer.shadowMap.needsUpdate = true; for (const v of (R.visitors || []).concat(R.staff || [])) if (v.av) v.av.traverse((c) => { if (c.isMesh) c.castShadow = false; }); } } // (held items added later don't cast either) // phones: static shadows, refreshed ~3 times a second
   renderer.render(scene, cam);
   requestAnimationFrame(loop);
 }
