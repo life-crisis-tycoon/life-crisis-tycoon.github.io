@@ -3051,7 +3051,7 @@ function spawnVisitor(prob, em, vip, look0) {
   if (!prob && S.ad && S.ad.room && RNG() < 0.5) prob = rnd(Object.keys(PROBLEMS).filter((k) => PROBLEMS[k].room === S.ad.room && lvlOk(k) && !isNewK(k) && (!PROBLEMS[k].city || PROBLEMS[k].city === (S.city || 'london'))));
   if (!prob && unlocked('lab') && S.mode === 'career' && RNG() < 0.12) prob = rnd(Object.keys(PROBLEMS).filter((k) => PROBLEMS[k].myst && unlocked(PROBLEMS[k].room)));
   const cityOk = (k) => (!PROBLEMS[k].city || PROBLEMS[k].city === (S.city || 'london')) && lvlOk(k);
-  if (!prob) { const pool = Object.keys(PROBLEMS).filter((k) => !PROBLEMS[k].myst && !PROBLEMS[k].fam && !PROBLEMS[k].epi && cityOk(k) && unlocked(PROBLEMS[k].room) && !isNewK(k)); const w = pool.map((k) => (hasRoom(PROBLEMS[k].room) ? 3 : 1) * (PROBLEMS[k].city ? (cityOf().sig === k ? 4 : 2) : 1)); let r = RNG() * w.reduce((a, b) => a + b, 0); prob = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { prob = pool[i]; break; } } }
+  if (!prob) { const pool = Object.keys(PROBLEMS).filter((k) => !PROBLEMS[k].myst && !PROBLEMS[k].fam && !PROBLEMS[k].epi && cityOk(k) && unlocked(PROBLEMS[k].room) && !isNewK(k)); const tutOnly = S.tut >= 0 && S.tut <= 5 && pool.some((k) => hasRoom(PROBLEMS[k].room)); /* tutorial: the first clients have problems the room just built can treat */ const w = pool.map((k) => (tutOnly && !hasRoom(PROBLEMS[k].room) ? 0 : 1) * (hasRoom(PROBLEMS[k].room) ? 3 : 1) * (PROBLEMS[k].city ? (cityOf().sig === k ? 4 : 2) : 1)); let r = RNG() * w.reduce((a, b) => a + b, 0); prob = pool[pool.length - 1]; for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) { prob = pool[i]; break; } } }
   const vm = look0 ? null : vip && VIS.sp_influencer ? 'sp_influencer' : pickVis(spawnKid, PROBLEMS[prob] && PROBLEMS[prob].room === 'nap', prob); // the influencer has her own model
   const look = look0 || { vm, kid: famNext || ['toddler', 'schoolrun', 'tablet', 'homework', 'sugar'].includes(prob) ? pickVis(true) || 'v25' : null, skin: rnd(SKIN), hair: rnd(HAIR), style: rnd(STYLES), shirt: rnd(SHIRTS), pants: rnd(['#3B4A6B', '#2F3A52', '#5E6B3A', '#7A5A3A', '#2A2A2E', '#8A9AB0']), tall: 0.85 + RNG() * 0.35, wide: 0.85 + RNG() * 0.4, glasses: RNG() < 0.25, nose: RNG() < 0.5, shoes: rnd(['#2A2A2E', '#F4EFE6', '#E9785F']) };
   if (look0 && !look0.vm) look0.vm = pickVis(false, PROBLEMS[prob] && PROBLEMS[prob].room === 'nap', prob); // visitors from older saves
@@ -3946,7 +3946,7 @@ function behSpawn(v) { // traffic: one stuck driver means more are right behind
 function laterTick(dt) { for (const L of R.later.slice()) { L.t -= dt; if (L.t > 0) continue; R.later.splice(R.later.indexOf(L), 1); if (R.visitors.length >= 26) continue; wavePending = !!L.wave; const nv = spawnVisitor(L.prob); wavePending = false; if (nv) { nv.wave = !!L.wave; nv.stage2 = !!L.stage2; if (nv.wave) floatAt(nv.av.position, '🚦'); } } }
 let wavePending = false;
 function patienceRate(v) {
-  if (S.tut >= 0 && S.tut <= 4) return 0; // nobody storms out while the tutorial is still explaining
+  if (S.tut >= 0 && S.tut <= 5) return 0; // nobody storms out while the tutorial is still explaining
   if (v.caseK) return 0; // a ⭐ case waits patiently for you
   let r = 1 / 75 / 1.2;
   if (v.spot && v.spot.out) r *= 0.75; // fresh air on the garden benches
@@ -4530,11 +4530,11 @@ function openBuild() {
   const nOwn = (k) => S.rooms.filter((r) => r.type === k).length;
   const roomRow = (k, r) => { const ok = unlocked(k);
     return `<div class="opt w" style="${ok ? '' : 'opacity:.55'}"><div class="oi" style="background:${r.pill}22">${ok ? r.e : '🔒'}</div><div class="ot"><b>${rn(k)}</b>${ok && nOwn(k) ? ` <span class="own" style="background:#E7EEF7;color:#2D3748;border-radius:9px;padding:1px 7px;font-size:12px;font-weight:800;white-space:nowrap">${t('build.have', { n: nOwn(k) })}</span>` : ''}<div>${treatList(k) || (NEWP() ? t('build.soigne', { list: '???' }) : t('r.' + k + '.d'))}</div><div>${ok ? t('build.from', { m: money(roomCost(k, 's')) }) + (r.role ? ' · ' + t('build.needs', { role: roleN(r.role) }) : '') : (NEWP() && DEV_ROOMS[k] ? '🧪 ' + t('disc.toDev') : t('lock.at', { n: UNLOCK[k] }))}</div></div>${ok ? `<button class="btn g" data-room="${k}">${t('build.btn')}</button>` : ''}</div>`; };
-  h += hdr('desk') + `<div class="opt w"><div class="oi" style="background:#FFF3C4">➕</div><div class="ot"><b>${t('desk2.title')}</b><div>${t('desk2.D', { n: (S.desks2 || []).length + 2 })}</div></div><button class="btn g" id="bDesk2">${money(DESK_COST)}</button></div>`;
   for (const c of ['care', 'comfort', 'staff']) {
     const ks = Object.entries(ROOMS).filter(([k, r]) => (!r.city || r.city === (S.city || 'london')) && !(r.train && !epiCity()) && cat(k) === c).sort(([a], [b]) => unlocked(b) - unlocked(a)); if (!ks.length) continue; // what you can build right now first, locked rooms after
     h += hdr(c) + ks.map(([k, r]) => roomRow(k, r)).join('');
   }
+  /* a second reception comes after the rooms: beginners start with a room */ h += hdr('desk') + `<div class="opt w"><div class="oi" style="background:#FFF3C4">➕</div><div class="ot"><b>${t('desk2.title')}</b><div>${t('desk2.D', { n: (S.desks2 || []).length + 2 })}</div></div><button class="btn g" id="bDesk2">${money(DESK_COST)}</button></div>`;
   h += buildExtras();
   buildSheet(h);
   if ($('bDesk2')) $('bDesk2').onclick = () => { closeSheet(); if (S.cash < DESK_COST) { toast(t('build.noCash'), 1600); return; } startMove(true); };
@@ -4740,7 +4740,7 @@ function openStaffList(filter) {
   if (typeof filter === 'string') staffFilter = filter;
   const roles = Object.keys(ROLES).filter((r) => unlocked(r) || S.staff.some((s) => s.role === r));
   const count = (r) => S.staff.filter((s) => s.role === r).length;
-  let h = `<div class="stHead"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin:0">${t('staff.title')}</h2><p class="sub" style="margin:0">${t('staff.sub', { n: S.staff.length, w: money(S.staff.reduce((a, s) => a + s.wage, 0)) })}</p></div></div>`; // one way to hire: the + button of each team below (the big duplicate is gone); the maintenance backlog sits in its own team
+  let h = `<div class="stHead"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin:0">${t('staff.title')}</h2><p class="sub" style="margin:0">${t('staff.sub', { n: S.staff.length, w: money(Math.round(S.staff.reduce((a, s) => a + s.wage, 0) * WAGE_K)) })}</p></div></div>`; // one way to hire: the + button of each team below (the big duplicate is gone); the maintenance backlog sits in its own team
   h += `<div class="tabs" style="margin-top:8px"><button class="${staffFilter === 'all' ? 'g' : 'y'}" data-sf="all">${t('staff.all')} · ${S.staff.length}</button>` + roles.map((r) => `<button class="${staffFilter === r ? 'g' : 'w'}" data-sf="${r}" style="border-left:5px solid ${ROLES[r].strip}">${roleN(r)} · ${count(r)}</button>`).join('') + `</div></div>`;
   if (!S.staff.length) h += `<div class="msg">${t('staff.none')}</div>`;
   const mj = S.mode === 'career' ? maintJobs().length : 0;
@@ -4749,7 +4749,7 @@ function openStaffList(filter) {
     const list = S.staff.filter((s) => s.role === r);
     const rooms = Object.values(R.rooms).filter((x) => ROOMS[x.type].role === r);
     const seats = r === 'host' ? 1 : rooms.reduce((a, x) => a + x.staff.length, 0), filled = r === 'host' ? Math.min(1, list.length) : rooms.reduce((a, x) => a + x.staff.filter(Boolean).length, 0);
-    if (!list.length && staffFilter === 'all' && !(seats > filled) && !(r === 'maint' && mj)) continue; // empty teams show only when a post waits for them
+    if (!list.length && staffFilter === 'all' && !(seats > filled) && !(r === 'maint' && (mj || S.tut >= 0))) continue; // empty teams show only when a post waits for them
     h += `<div class="stGroup" style="border-left-color:${ROLES[r].strip}"><b>${roleN(r)} · ${list.length}</b><span>${r === 'maint' && S.mode === 'career' ? `<b style="color:${mj > 4 ? 'var(--red)' : 'inherit'}">🧹 ${t('mt.pending', { n: mj, m: list.length })}</b>` : r === 'maint' || r === 'researcher' && !rooms.length ? t('job.' + r) : seats ? t('staff.seats', { a: filled, b: seats }) : t('job.' + r)}</span><button class="w" data-hr="${r}">+ ${t('staff.hireRole')}</button></div>`;
     for (const st of list) {
       const rs = R.staff.find((x) => x.data === st), en = st.energy ?? 1;
@@ -5398,6 +5398,7 @@ const TUT = [
   { k: 'tut.0', ok: true },
   { k: 'tut.1', target: 'nBuild', inSheet: ['[data-size]:not([disabled])', '[data-room]'], place: true, done: () => S.rooms.length > 0 },
   { k: 'tut.2', target: 'nStaff', inSheet: ['[data-hire]:not([disabled])', '[data-hr]', '[data-role]'], done: () => Object.values(R.rooms).every((r) => !ROOMS[r.type].role || r.staff.some(Boolean)) },
+  { k: 'tut.cl', target: 'nStaff', inSheet: ['[data-tab="maint"].y', '[data-hr="maint"]', '[data-hire]:not([disabled])'], done: () => R.staff.some((r) => r.data.role === 'maint') }, // a cleaner: without one the litter sinks the vibes within days
   { k: 'tut.3b', done: () => !!sel || S.served >= 1 }, // something to do, not just wait: tap a visitor
   { k: 'tut.3c', ok: true, done: () => S.served >= 1 },
   { k: 'tut.d1', target: 'nBuild', inSheet: ['[data-size]:not([disabled])', '[data-room="therapy"]', '[data-room]'], place: true, done: () => hasRoom('therapy') },
@@ -5421,7 +5422,7 @@ function amaraImg() { const h = S.staff.find((s) => s.name === 'Amara Okafor') |
 function finishTut() { S.tut = -1; try { localStorage.setItem('ahq_tut_done', '1'); } catch (e) {} hideTut(); save(); }
 let tutDrawn = null, tutPre = false;
 // 👇 above the target, or 👆 under it when the target sits at the top of the screen
-function placeArrow(ar, r) { ar.style.display = 'block'; ar.style.left = (r.left + r.width / 2) + 'px'; const up = r.top < 110; ar.textContent = up ? '👆' : '👇'; ar.style.top = (up ? r.bottom + 46 : r.top - 4) + 'px'; }
+function placeArrow(ar, r) { ar.style.display = 'block'; ar.style.left = (r.left + r.width / 2) + 'px'; const up = r.top < 110; ar.textContent = up ? '👆' : '👇'; ar.style.top = (up ? r.bottom + 46 : r.top + Math.min(r.height * 0.55, 26)) + 'px'; } // the finger rests on the button itself, not on the text above it
 function updateTut() {
   const blocked = sheetPaused || modalPaused || !inGame;
   const el = $('tut'), ar = $('tarrow');
@@ -5447,6 +5448,7 @@ function updateTut() {
       const sk = $('tutSkip'); if (sk) sk.onclick = finishTut;
       const ok = $('tutOk'); if (ok) ok.onclick = () => { S.tut++; tutDrawn = null; if (S.tut >= TUT.length) finishTut(); };
     }
+    el.classList.toggle('top', !!sel); // a visitor card is open at the bottom: Amara speaks from the top so the card stays readable
     el.classList.add('on');
     if (st.target && !tutPre) placeArrow(ar, $(st.target).getBoundingClientRect());
     else ar.style.display = 'none';
@@ -5940,7 +5942,7 @@ function metricRow([m, v, days], done, gi) {
   const cur = metric(S, m), ok = done || cur >= v, pct = clamp(cur / v, 0, 1) * 100;
   const fmt = (x) => (m === 'cash' || m === 'value' ? money(x) : m === 'vibes' ? Math.floor(x) + '%' : Math.floor(x));
   const icon = { helped: '🙂', vibes: '★', cash: '💵', groups: '🥳', families: '👨‍👩‍👧', bestday: '📈', nightbest: '🌙', emwin: '🚨', wave: '🚦', wedding: '💍', tea: '🍵', quake: '🌋', lucha: '🤼', yoga: '🧘', roda: '🥁', rain: '🌧️', value: '🏢', succ: '✅' }[m] || '🎯';
-  return `<div class="gm ${ok ? 'ok' : ''}">${icon} ${t('obj.' + m)} <b>${fmt(Math.max(0, cur))} / ${fmt(v)}</b> ${ok ? '✅' : ''}<div class="bar"><i style="width:${ok ? 100 : pct}%;background:${ok ? '#7ACB4E' : '#FFB800'}"></i></div></div>`;
+  return `<div class="gm ${ok ? 'ok' : ''}">${icon} ${t('obj.' + m)} <b>${fmt(Math.max(0, cur))} / ${fmt(v)}</b> ${ok ? '✅' : ''}${m === 'value' && !ok ? `<div style="font-size:12px;color:var(--muted)">${t('obj.valueHint')}</div>` : ''}<div class="bar"><i style="width:${ok ? 100 : pct}%;background:${ok ? '#7ACB4E' : '#FFB800'}"></i></div></div>`;
 }
 function nextSteps() {
   const out = [], add = (icon, txt, act) => { if (out.length < 3 && !out.some((o) => o.txt === txt)) out.push({ icon, txt, act }); };
@@ -5978,7 +5980,7 @@ function updateObj() {
   $('goalDot').style.display = s0 && s0.act ? 'block' : 'none';
   // the next step pops up briefly only when the priority changes, then gets out of the way
   if (s0 && s0.txt !== objLastStep) { objLastStep = s0.txt; objOpenUntil = now + 5000; }
-  if (S.mode !== 'career' || (S.tut >= 0 && S.tut < 7) || !s0 || now > objOpenUntil) { el.style.display = 'none'; objKey = ''; return; }
+  if (S.mode !== 'career' || (S.tut >= 0 && S.tut < 8) || $('modal').classList.contains('on') || !s0 || now > objOpenUntil) { el.style.display = 'none'; objKey = ''; return; }
   el.style.display = 'block';
   const h = `<button class="nx y" id="objNext">${s0.icon} <span style="flex:1">${s0.txt}</span> ›</button>`;
   if (h !== objKey) { objKey = h; el.innerHTML = h; $('objNext').onclick = (e) => { e.stopPropagation(); objOpenUntil = 0; const a = objSteps[0] && objSteps[0].act; if (a) a(); else openGoals(); }; }
@@ -6116,15 +6118,15 @@ function startNew(city) {
   host.look = { skin: SKIN[3], hair: '#1C120C', style: 'curly', tall: 1, wide: 1, glasses: false, nose: false };
   S.staff.push(host);
   startGame();
-  chat(t('from.landlord'), t(CITIES[S.city].start, { r: money(RENT) }), '🏠');
+  const landlord = () => chat(t('from.landlord'), t(CITIES[S.city].start, { r: money(RENT) }), '🏠'); // after the tutorial question: one thing on screen at a time
   if (prevS) setTimeout(() => offerVets(prevC, prevS), 900); // waits until the tutorial question is closed
   let tutSeen = false; try { tutSeen = localStorage.getItem('ahq_tut_done') === '1'; } catch (e) {}
   if (tutSeen) chat('Amara · ' + roleN('host'), t('start.amara'), '👋', { fun: true });
   S.unread = 1; updateBadge(); save();
   let tutDone = false; try { tutDone = localStorage.getItem('ahq_tut_done') === '1'; } catch (e) {}
   modal(`<img src="${amaraImg()}" style="width:84px;height:84px;border-radius:50%;border:3px solid #fff;box-shadow:0 3px 0 var(--sh)"><h2>${t('tut.askT')}</h2><p>${t('tut.askP', { name: MGR.name, g: MGR.pron })}</p><div class="row2" style="margin-top:12px"><button class="btn y" id="tNo">${t('tut.askNo')}</button><button class="btn g" id="tYes">${t('tut.askYes')}</button></div>`);
-  $('tYes').onclick = () => { closeModal(); S.tut = 0; tutDrawn = null; S.unread = 0; updateBadge(); };
-  $('tNo').onclick = () => { closeModal(); try { localStorage.setItem('ahq_tut_done', '1'); } catch (e) {} chat('Amara · ' + roleN('host'), t('start.amara'), '👋', { fun: true }); toast(t('start.toast')); };
+  $('tYes').onclick = () => { closeModal(); landlord(); S.tut = 0; tutDrawn = null; S.unread = 0; updateBadge(); };
+  $('tNo').onclick = () => { closeModal(); landlord(); try { localStorage.setItem('ahq_tut_done', '1'); } catch (e) {} chat('Amara · ' + roleN('host'), t('start.amara'), '👋', { fun: true }); toast(t('start.toast')); };
   if (tutDone) $('tYes').className = 'btn w';
 }
 $('camMap').onclick = () => { if (!inGame || placingR || moving) return; toMap(); };
