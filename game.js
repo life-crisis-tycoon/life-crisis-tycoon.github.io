@@ -903,6 +903,8 @@ function lotParkLondon(L, i, g) {
     else { put(sph(1.0, '#4E9E44'), 0, 2, 0, tg); glbSwap(tg, n, { h: H0[n] * (0.82 + rr() * 0.36), y: Y }); }
     if (rr() < 0.6) { const b = grp(tx + 0.9 * (rr() - 0.5), tz + 0.9, rr() * 6, g); glbSwap(b, 'lon_bush', { h: 0.7 + rr() * 0.3, y: Y }); } });
 }
+// daylight look: a clean rounded tree (trunk + three soft crowns) in place of the leaf-card model, like the street trees
+function roundCrown(p, ts, tc) { p.children.forEach((c) => { c.visible = false; }); const Y = -0.24; put(cyl(0.18 * ts, 0.24 * ts, 1.8 * ts, '#7A5A3A'), 0, Y + 0.9 * ts, 0, p); put(sph(1.15 * ts, tc, { r: 0.85 }), 0, Y + 2.2 * ts, 0, p); put(sph(0.8 * ts, tc, { r: 0.85 }), 0.65 * ts, Y + 1.85 * ts, 0.35 * ts, p); put(sph(0.75 * ts, tc, { r: 0.85 }), -0.6 * ts, Y + 1.9 * ts, -0.3 * ts, p); }
 function lotGarden(L, i, g, c = 'london') {
   const GD = GARDEN[c] || GARDEN.london;
   const w = L[1] - L[0], d = L[3] - L[2], cx = (L[0] + L[1]) / 2, cz = (L[2] + L[3]) / 2; let sd = i * 7 + 3; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
@@ -934,8 +936,8 @@ function lotGarden(L, i, g, c = 'london') {
   // white planters of geraniums either side of the gate
   for (const px of [gate[0] - 0.75, gate[1] + 0.75]) { const p = grp(px, L[3] - 0.95, 0, g); put(rbox(1.0, 0.45, 0.45, '#F4F1EA', 0.05), 0, 0, 0, p); glbSwap(p, 'lon_planter', { len: 1.1, y: -0.24 }); }
   // two trees (tropical cities: palms) and a bench by the plaza
-  const tg = grp(cx + (i % 2 ? -1 : 1) * Math.min(3.2, w / 2 - 1.8), cz - Math.min(2.2, d / 2 - 1.8), 0, g); put(sph(1.2, GD.tc), 0, 2.2, 0, tg); glbSwap(tg, GD.tree, { h: GD.tree === 'pt_palm' ? 6.2 : GD.tree === 'sp_palm' ? 5.2 : 4.2, y: -0.24 });
-  if (w >= 6 && d >= 6 && !GD.nat) { const t2 = grp(cx - (i % 2 ? -1 : 1) * Math.min(3.4, w / 2 - 2), cz + Math.min(1.8, d / 2 - 2.4), 0, g); put(sph(1.0, GD.tc), 0, 2, 0, t2); glbSwap(t2, GD.tree2 || GD.tree, { h: GD.tree2 ? 4.8 : GD.tree === 'sp_palm' ? 4.6 : 3.6, y: -0.24 }); }
+  const tg = grp(cx + (i % 2 ? -1 : 1) * Math.min(3.2, w / 2 - 1.8), cz - Math.min(2.2, d / 2 - 1.8), 0, g); put(sph(1.2, GD.tc), 0, 2.2, 0, tg); (LOOK_DAY && GD.tree === 'tree') ? roundCrown(tg, 1.0, GD.tc) : glbSwap(tg, GD.tree, { h: GD.tree === 'pt_palm' ? 6.2 : GD.tree === 'sp_palm' ? 5.2 : 4.2, y: -0.24 });
+  if (w >= 6 && d >= 6 && !GD.nat) { const t2 = grp(cx - (i % 2 ? -1 : 1) * Math.min(3.4, w / 2 - 2), cz + Math.min(1.8, d / 2 - 2.4), 0, g); put(sph(1.0, GD.tc), 0, 2, 0, t2); (LOOK_DAY && !GD.tree2 && GD.tree === 'tree') ? roundCrown(t2, 0.9, GD.tc) : glbSwap(t2, GD.tree2 || GD.tree, { h: GD.tree2 ? 4.8 : GD.tree === 'sp_palm' ? 4.6 : 3.6, y: -0.24 }); }
   const bg = grp(cx, cz - 1.9, 0, g); put(rbox(1.5, 0.08, 0.42, '#B5793A', 0.03), 0, 0.2, 0, bg); glbSwap(bg, 'bench', { len: 1.5, y: -0.24 });
 }
 function floorPlane(x0, x1, z0, z1, m, y = 0.1, parent = scene) {
@@ -6269,7 +6271,7 @@ function renderMap() {
   }
   for (const [nk, x, y] of LOCKED_PINS) { const b = document.createElement('button'); b.className = 'pin y'; b.style.cssText = `left:${x}%;top:${y}%;font-size:12px`; b.textContent = '🔒 ' + t(nk); b.onclick = () => toast(t('map.soon')); inner.appendChild(b); }
   const C = CITIES[mapCity], s = load(mapCity), st = cityStars(mapCity);
-  $('mapSheet').innerHTML = `<div class="grab"></div><div class="maphead" style="background-image:linear-gradient(90deg,rgba(255,255,255,.88) 0%,rgba(255,255,255,.6) 28%,rgba(255,255,255,0) 50%),url(assets/banners/${mapCity}.webp)"><div><div class="lbl">${t('map.lvl', { n: C.lvl + 1 })} · ${t(C.region)}</div><h2 class="f" style="margin:0;font-size:30px">${t('city.' + mapCity)}</h2><div class="stars mstars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></div></div>
+  $('mapSheet').innerHTML = `<div class="grab"></div><div class="maphead" style="background-image:linear-gradient(90deg,rgba(255,255,255,.88) 0%,rgba(255,255,255,.6) 28%,rgba(255,255,255,0) 50%),url(assets/banners/${mapCity}.webp?v=2)"><div><div class="lbl">${t('map.lvl', { n: C.lvl + 1 })} · ${t(C.region)}</div><h2 class="f" style="margin:0;font-size:30px">${t('city.' + mapCity)}</h2><div class="stars mstars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></div></div>
     <div style="font-weight:800;font-size:13.5px">📒 ${ct('ui.album')} : ${ct('ui.albumN', { n: profile().album || 0 })}</div>
     <div style="font-weight:700;color:#2D3748;font-size:14.5px">${t(C.desc)}</div>
     <button class="btn g" id="mOpen" style="font-size:20px">${s ? t('map.contC', { city: t('city.' + mapCity) }) : t('map.openC', { city: t('city.' + mapCity) })}</button>`;
@@ -6294,7 +6296,7 @@ function openBrief() {
     ${nb.length ? `<div class="lbl">${t('br.new')}</div><ul class="blist">${nb.map((k) => li(BEH_E[k], `<b>${t('bh.' + k)}</b>`)).join('')}</ul>` : ''}
     <div class="lbl">${t('brief.goals')}</div><div class="bgoals">${GOALS.map((G, i) => goal(G, i)).join('')}</div>
     <div class="bfoot"><button class="btn g" id="bOpen" style="font-size:21px">${t('brief.open')}</button></div>`;
-  { const bi = document.querySelector('#brief .bimg'), img = { london: 'assets/brief/london.webp' }[mapCity]; bi.style.background = img ? `#E9E1D3 url(${img}) 38% 40% / cover no-repeat` : ''; } // a framed shot of the city and its empty lot where we have one, otherwise the live view
+  { const bi = document.querySelector('#brief .bimg'), img = ['london', 'lagos', 'mumbai', 'seoul', 'saopaulo', 'cairo', 'mexico', 'newyork'].includes(mapCity) ? 'assets/brief/' + mapCity + '.webp?v=2' : null; /* pictures of the current game, one per city */ bi.style.background = img ? `#E9E1D3 url(${img}) 38% 40% / cover no-repeat` : ''; } // a framed shot of the city and its empty lot where we have one, otherwise the live view
   $('briefTag').textContent = t(C.tag);
   $('bOpen').onclick = () => { const sv = load(mapCity); if (sv) { RNG = Math.random; S = sv; S.city = S.city || mapCity; startGame(); } else startNew(mapCity); };
   show('brief');
