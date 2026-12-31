@@ -1626,8 +1626,7 @@ function buildDayDoor(r, g, RS, H0, dp) {
   const lw = DOOR_W / 2 - 0.015, lh = DOOR_H - 0.02, leaves = [];
   for (const sx of [-1, 1]) { const lf = grp(sx * (lw / 2 + 0.005), 0, 0, g); lf.position.y = 0.1; lf.userData.x0 = lf.position.x; lf.userData.sx = sx; leaves.push(lf);
     const pane = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.02), gm); pane.position.set(0, lh / 2, 0); pane.renderOrder = 2; lf.add(pane);
-    for (const [w2, h2, x2, y2] of [[lw, 0.03, 0, 0.015], [lw, 0.025, 0, lh - 0.0125], [0.025, lh, -lw / 2 + 0.0125, lh / 2], [0.025, lh, lw / 2 - 0.0125, lh / 2]]) put(rbox(w2, h2, 0.03, fr, 0.006, fo), x2, y2, 0, lf);
-    for (const fz of [-1, 1]) put(rbox(0.022, 0.42, 0.022, '#5A5652', 0.008, { m: 0.5, r: 0.4 }), -sx * (lw / 2 - 0.09), 1.05, fz * 0.035, lf); }
+    for (const [w2, h2, x2, y2] of [[lw, 0.03, 0, 0.015], [lw, 0.025, 0, lh - 0.0125], [0.025, lh, -lw / 2 + 0.0125, lh / 2], [0.025, lh, lw / 2 - 0.0125, lh / 2]]) put(rbox(w2, h2, 0.03, fr, 0.006, fo), x2, y2, 0, lf); } // automatic: no handles
   // physical sign on the glass right above the entrance: warm white panel, colour dot, the room's name in charcoal on both faces
   const name = rn(r.type), key = 'daySign|' + r.type;
   const tex = GC[key] || (GC[key] = canvasTex(1024, 192, (c, W2) => { const Hc = 192; c.fillStyle = '#FBF7F2'; c.fillRect(0, 0, W2, Hc); c.fillStyle = RS.wall || '#E8A5AD'; c.beginPath(); c.arc(84, Hc / 2, 30, 0, 6.3); c.fill();
