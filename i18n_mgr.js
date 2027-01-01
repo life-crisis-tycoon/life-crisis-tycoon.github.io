@@ -569,13 +569,13 @@ ko: {
 };
 
 export const EXTRA9 = {
-en: { 'staff.all': 'All', 'staff.seats': '{a}/{b} posts filled', 'staff.hireRole': 'Hire' },
-fr: { 'staff.all': 'Tous', 'staff.seats': '{a}/{b} postes pourvus', 'staff.hireRole': 'Recruter' },
-es: { 'staff.all': 'Todos', 'staff.seats': '{a}/{b} puestos cubiertos', 'staff.hireRole': 'Contratar' },
-pt: { 'staff.all': 'Todos', 'staff.seats': '{a}/{b} postos ocupados', 'staff.hireRole': 'Contratar' },
-de: { 'staff.all': 'Alle', 'staff.seats': '{a}/{b} Posten besetzt', 'staff.hireRole': 'Einstellen' },
-ja: { 'staff.all': 'すべて', 'staff.seats': '{a}/{b}ポスト配置済み', 'staff.hireRole': '採用' },
-ko: { 'staff.all': '전체', 'staff.seats': '{a}/{b} 자리 배치', 'staff.hireRole': '고용' },
+en: { 'staff.all': 'All', 'staff.seats': '{a}/{b} posts filled', 'staff.hireRole': 'Hire', 'tm.hireTab': 'Hire', 'tm.teamTab': 'My team', 'tm.needs1': '1 post is waiting for staff', 'tm.needsN': '{n} posts are waiting for staff', 'tm.needRoom': '{room} · needs a {role}', 'tm.needRole': 'Needs a {role}', 'tm.hireFor': 'Hire a {role} for the {room}', 'tm.hireBig': 'Hire staff' },
+fr: { 'staff.all': 'Tous', 'staff.seats': '{a}/{b} postes pourvus', 'staff.hireRole': 'Recruter', 'tm.hireTab': 'Recruter', 'tm.teamTab': 'Mon équipe', 'tm.needs1': '1 poste attend quelqu’un', 'tm.needsN': '{n} postes attendent quelqu’un', 'tm.needRoom': '{room} · il faut : {role}', 'tm.needRole': 'Il faut : {role}', 'tm.hireFor': 'Recruter ({role}) pour {room}', 'tm.hireBig': 'Recruter' },
+es: { 'staff.all': 'Todos', 'staff.seats': '{a}/{b} puestos cubiertos', 'staff.hireRole': 'Contratar', 'tm.hireTab': 'Contratar', 'tm.teamTab': 'Mi equipo', 'tm.needs1': '1 puesto espera personal', 'tm.needsN': '{n} puestos esperan personal', 'tm.needRoom': '{room} · falta: {role}', 'tm.needRole': 'Falta: {role}', 'tm.hireFor': 'Contratar ({role}) para {room}', 'tm.hireBig': 'Contratar personal' },
+pt: { 'staff.all': 'Todos', 'staff.seats': '{a}/{b} postos ocupados', 'staff.hireRole': 'Contratar', 'tm.hireTab': 'Contratar', 'tm.teamTab': 'Minha equipe', 'tm.needs1': '1 posto espera alguém', 'tm.needsN': '{n} postos esperam alguém', 'tm.needRoom': '{room} · falta: {role}', 'tm.needRole': 'Falta: {role}', 'tm.hireFor': 'Contratar ({role}) para {room}', 'tm.hireBig': 'Contratar equipe' },
+de: { 'staff.all': 'Alle', 'staff.seats': '{a}/{b} Posten besetzt', 'staff.hireRole': 'Einstellen', 'tm.hireTab': 'Einstellen', 'tm.teamTab': 'Mein Team', 'tm.needs1': '1 Posten wartet auf Personal', 'tm.needsN': '{n} Posten warten auf Personal', 'tm.needRoom': '{room} · braucht: {role}', 'tm.needRole': 'Braucht: {role}', 'tm.hireFor': '{role} für {room} einstellen', 'tm.hireBig': 'Personal einstellen' },
+ja: { 'staff.all': 'すべて', 'staff.seats': '{a}/{b}ポスト配置済み', 'staff.hireRole': '採用', 'tm.hireTab': '採用', 'tm.teamTab': 'チーム', 'tm.needs1': 'スタッフ待ちのポストが1つ', 'tm.needsN': 'スタッフ待ちのポストが{n}つ', 'tm.needRoom': '{room}・{role}が必要', 'tm.needRole': '{role}が必要', 'tm.hireFor': '{room}の{role}を採用', 'tm.hireBig': 'スタッフを採用' },
+ko: { 'staff.all': '전체', 'staff.seats': '{a}/{b} 자리 배치', 'staff.hireRole': '고용', 'tm.hireTab': '고용', 'tm.teamTab': '내 팀', 'tm.needs1': '직원을 기다리는 자리 1개', 'tm.needsN': '직원을 기다리는 자리 {n}개', 'tm.needRoom': '{room} · {role} 필요', 'tm.needRole': '{role} 필요', 'tm.hireFor': '{room}의 {role} 고용', 'tm.hireBig': '직원 고용' },
 };
 
 export const EXTRA10 = {

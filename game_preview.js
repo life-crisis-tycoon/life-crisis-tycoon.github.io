@@ -4783,6 +4783,46 @@ function portrait(st) {
 function refreshCandidates() { for (const r of Object.keys(ROLES)) candidates[r] = [makeCandidate(r), makeCandidate(r), makeCandidate(r)]; }
 function trChip(n) { const x = TRAITS.find((y) => y.n === n); return `<span class="tr ${x.t}">${{ good: '+', bad: '−', fun: '~' }[x.t]} ${trN(n)}</span>`; }
 function stars(n) { return '<span class="stars">' + '★'.repeat(n) + '</span><span style="color:#D5D9E2">' + '★'.repeat(5 - n) + '</span>'; }
+/* Team screen layout test (preview): A = Hire / My team tabs, B = team list + empty posts + big Hire bar. ?team=b in the url picks B. */
+let teamUI = /[?&]team=b/.test(location.search) ? 'b' : 'a', teamView = 'hire';
+function teamSwitch() { return `<div class="tmAB"><span>${'Layout'}</span><button class="${teamUI === 'a' ? 'on' : ''}" data-tui="a">A</button><button class="${teamUI === 'b' ? 'on' : ''}" data-tui="b">B</button></div>`; }
+function bindTeamSwitch() { $('sheet').querySelectorAll('[data-tui]').forEach((b) => b.onclick = () => { teamUI = b.dataset.tui; openStaffList(); }); }
+function needPosts() { // rooms whose job has nobody yet, plus reception and cleaning when nobody does them
+  const out = [], seen = new Set();
+  for (const x of Object.values(R.rooms)) { const role = ROOMS[x.type].role; if (!role || ROOMS[x.type].staffOnly && role === 'researcher' && false) continue; if (x.staff.length && !x.staff.some(Boolean) && !seen.has(x.type)) { seen.add(x.type); out.push({ role, room: x.type }); } }
+  if (!S.staff.some((s) => s.role === 'host') && unlocked('host')) out.unshift({ role: 'host', room: null });
+  if (S.mode === 'career' && S.rooms.length >= 2 && !S.staff.some((s) => s.role === 'maint') && unlocked('maint')) out.push({ role: 'maint', room: null });
+  return out;
+}
+function needLabel(n) { return n.room ? t('tm.needRoom', { room: rn(n.room), role: roleN(n.role) }) : t('tm.needRole', { role: roleN(n.role) }); }
+function candCards(tab) {
+  let h = '';
+  candidates[tab].forEach((c, i) => {
+    h += `<div class="staff w" style="border-left:7px solid ${ROLES[tab].strip}"><div class="top"><img src="${portrait(c)}" alt=""><div style="flex:1;min-width:0"><b class="f" style="font-size:18px">${c.name}</b><div style="font-size:16px">${stars(c.skill)}</div></div><div style="text-align:right"><b class="f" style="font-size:18px">${money(Math.round(c.wage * WAGE_K))}</b><div style="font-size:11.5px;font-weight:800;color:var(--muted)">${t('hire.perRent')}</div></div></div>
+    <div>${staffChips(c)}</div><button class="btn g" data-hire="${i}" style="width:100%;margin-top:8px;padding:8px">${t('hire.btn', { name: c.name.split(' ')[0] })}</button></div>`;
+  });
+  return h;
+}
+function bindCands(back) {
+  $('sheet').querySelectorAll('[data-hire]').forEach((b) => b.onclick = () => hire(+b.dataset.hire));
+  const nc = $('newCand'); if (nc) nc.onclick = () => { if (S.cash < 200) return toast(t('build.noCash')); S.cash -= 200; candidates[hireTab] = [makeCandidate(hireTab), makeCandidate(hireTab), makeCandidate(hireTab)]; back(); };
+}
+function openTeamA(filter) { // layout A: two big tabs, Hire first
+  const needs = needPosts();
+  if (needs.length && !unlocked(hireTab)) hireTab = needs[0].role;
+  let h = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-right:44px"><h2 style="margin:0">${t('staff.title')}</h2><span class="y" style="border-radius:12px;padding:5px 10px;font-family:Fredoka;font-weight:700">${money(S.cash)}</span></div>${teamSwitch()}
+  <div class="tmSeg"><button class="${teamView === 'hire' ? 'on' : ''}" data-tv="hire">＋ ${t('tm.hireTab')}</button><button class="${teamView === 'team' ? 'on' : ''}" data-tv="team">${t('tm.teamTab')} · ${S.staff.length}</button></div>`;
+  if (teamView === 'hire') {
+    if (needs.length) h += `<div class="tmNeed"><b>${t(needs.length > 1 ? 'tm.needsN' : 'tm.needs1', { n: needs.length })}</b><div>${needs.map((n) => `<button class="${n.role === hireTab ? 'on' : ''}" data-tab="${n.role}">${needLabel(n)}</button>`).join('')}</div></div>`;
+    h += '<div class="tabs">' + Object.keys(ROLES).filter(unlocked).map((k) => `<button class="${k === hireTab ? 'g' : 'y'}" data-tab="${k}">${roleN(k)}</button>`).join('') + '</div>';
+    h += `<p class="sub">${t('hire.sub', { role: roleN(hireTab), job: t('job.' + hireTab) })}</p>` + candCards(hireTab) + `<button class="btn y" id="newCand" style="width:100%">${t('hire.new')}</button>`;
+    openSheet(h);
+    $('sheet').querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { hireTab = b.dataset.tab; openTeamA(); });
+    bindCands(() => openTeamA());
+  } else { staffListBody(filter, h); $('sheet').querySelectorAll('[data-hr]').forEach((b) => b.onclick = () => { hireTab = b.dataset.hr; teamView = 'hire'; openTeamA(); }); }
+  $('sheet').querySelectorAll('[data-tv]').forEach((b) => b.onclick = () => { teamView = b.dataset.tv; openTeamA(); });
+  bindTeamSwitch();
+}
 function openHire(tab) {
   hireTab = tab || hireTab;
   let h = `<div style="display:flex;justify-content:space-between;align-items:center"><h2>${t('hire.title')}</h2><span class="y" style="border-radius:12px;padding:5px 10px;font-family:Fredoka;font-weight:700">${money(S.cash)}</span></div>`;
@@ -4793,7 +4833,8 @@ function openHire(tab) {
     <div>${staffChips(c)}</div><button class="btn g" data-hire="${i}" style="width:100%;margin-top:8px;padding:8px">${t('hire.btn', { name: c.name.split(' ')[0] })}</button></div>`;
   });
   h += `<button class="btn y" id="newCand" style="width:100%">${t('hire.new')}</button>`;
-  openSheet(h);
+  if (teamUI === 'b') h = `<button class="tmBack" id="tmBack">‹ ${t('tm.teamTab')}</button>` + h;
+  openSheet(h); { const bk = $('tmBack'); if (bk) bk.onclick = () => openStaffList(); }
   $('sheet').querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => openHire(b.dataset.tab));
   $('sheet').querySelectorAll('[data-hire]').forEach((b) => b.onclick = () => hire(+b.dataset.hire));
   $('newCand').onclick = () => { if (S.cash < 200) return toast(t('build.noCash')); S.cash -= 200; candidates[hireTab] = [makeCandidate(hireTab), makeCandidate(hireTab), makeCandidate(hireTab)]; openHire(); };
@@ -4807,9 +4848,15 @@ function hire(i, tab) {
 let staffFilter = 'all', staffOpen = null;
 function openStaffList(filter) {
   if (typeof filter === 'string') staffFilter = filter;
+  if (teamUI === 'a') { if (typeof filter === 'string') teamView = 'team'; else if (filter) { const nd = needPosts(); teamView = nd.length || !S.staff.length ? 'hire' : teamView; if (nd.length) hireTab = nd[0].role; } return openTeamA(filter); }
+  staffListBody(filter, '');
+  bindTeamSwitch();
+  const hb = $('tmHireBig'); if (hb) hb.onclick = () => { const n = needPosts(); openHire(n.length ? n[0].role : hireTab); };
+}
+function staffListBody(filter, head) {
   const roles = Object.keys(ROLES).filter((r) => unlocked(r) || S.staff.some((s) => s.role === r));
   const count = (r) => S.staff.filter((s) => s.role === r).length;
-  let h = `<div class="stHead"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin:0">${t('staff.title')}</h2><p class="sub" style="margin:0">${t('staff.sub', { n: S.staff.length, w: money(Math.round(S.staff.reduce((a, s) => a + s.wage, 0) * WAGE_K)) })}</p></div></div>`; // one way to hire: the + button of each team below (the big duplicate is gone); the maintenance backlog sits in its own team
+  let h = head ? head + '<div class="stHead" style="padding-top:0">' : `<div class="stHead"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><h2 style="margin:0">${t('staff.title')}</h2><p class="sub" style="margin:0">${t('staff.sub', { n: S.staff.length, w: money(Math.round(S.staff.reduce((a, s) => a + s.wage, 0) * WAGE_K)) })}</p></div></div>` + teamSwitch(); // one way to hire: the + button of each team below (the big duplicate is gone); the maintenance backlog sits in its own team
   h += `<div class="tabs" style="margin-top:8px"><button class="${staffFilter === 'all' ? 'g' : 'y'}" data-sf="all">${t('staff.all')} · ${S.staff.length}</button>` + roles.map((r) => `<button class="${staffFilter === r ? 'g' : 'w'}" data-sf="${r}" style="border-left:5px solid ${ROLES[r].strip}">${roleN(r)} · ${count(r)}</button>`).join('') + `</div></div>`;
   if (!S.staff.length) h += `<div class="msg">${t('staff.none')}</div>`;
   const mj = S.mode === 'career' ? maintJobs().length : 0;
@@ -4820,6 +4867,7 @@ function openStaffList(filter) {
     const seats = r === 'host' ? 1 : rooms.reduce((a, x) => a + x.staff.length, 0), filled = r === 'host' ? Math.min(1, list.length) : rooms.reduce((a, x) => a + x.staff.filter(Boolean).length, 0);
     if (!list.length && staffFilter === 'all' && !(seats > filled) && !(r === 'maint' && (mj || S.tut >= 0))) continue; // empty teams show only when a post waits for them
     h += `<div class="stGroup" style="border-left-color:${ROLES[r].strip}"><b>${roleN(r)} · ${list.length}</b><span>${r === 'maint' && S.mode === 'career' ? `<b style="color:${mj > 4 ? 'var(--red)' : 'inherit'}">🧹 ${t('mt.pending', { n: mj, m: list.length })}</b>` : r === 'maint' || r === 'researcher' && !rooms.length ? t('job.' + r) : seats ? t('staff.seats', { a: filled, b: seats }) : t('job.' + r)}</span><button class="w" data-hr="${r}">+ ${t('staff.hireRole')}</button></div>`;
+    if (teamUI === 'b') for (const x of rooms.filter((q) => q.staff.length && !q.staff.some(Boolean)).filter((q, i, a) => a.findIndex((z) => z.type === q.type) === i)) h += `<button class="tmEmpty" data-hr="${r}">＋ ${t('tm.hireFor', { role: roleN(r), room: rn(x.type) })}</button>`;
     for (const st of list) {
       const rs = R.staff.find((x) => x.data === st), en = st.energy ?? 1;
       const where = st.sickHome && st.awayT > 0 ? '🏠 ' + t('epi.atHome') : st.awayT > 0 ? '🏠 ' + t('life.away') : rs && rs.at === 'train' ? '📘 ' + t('trn.inClass') : rs && rs.at === 'heal' ? '💊 ' + t('epi.atPharm') : st.train ? '📘 ' + t('trn.going') : rs && rs.onBreak ? '☕ ' + t('st.break') : rs && rs.at === 'desk' ? t('staff.desk') : rs && R.rooms[rs.at] ? rn(R.rooms[rs.at].type) : rs && rs.at === 'maint' ? t('job.maint') : t('staff.waiting');
@@ -4828,6 +4876,7 @@ function openStaffList(filter) {
       if (open) h += `<div class="stMore"><div>${staffChips(st, true)}</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span style="font-size:12px;font-weight:900;color:var(--muted)">⚡ ${t('st.energy')} ${Math.round(en * 100)}%</span><span style="display:flex;gap:6px"><button class="btn g" data-raise="${st.id}" style="padding:6px 10px;font-size:13.5px">💸 ${t('staff.raise', { m: money(Math.round(st.wage * 0.1 / 10) * 10) })}</button><button class="btn y" data-fire="${st.id}" style="padding:6px 10px;font-size:13.5px">${t('staff.fire')}</button></span></div>${st.grumpy ? `<div style="font-size:12px;font-weight:800;color:var(--red);margin-top:6px">😒 ${t('staff.grumpyInfo')}</div>` : ''}${staffEpiRow(st)}</div>`;
     }
   }
+  if (teamUI === 'b') h += `<div class="tmBar"><button class="btn g" id="tmHireBig">＋ ${t('tm.hireBig')}</button></div>`;
   openSheet(h);
   $('sheet').querySelectorAll('[data-sf]').forEach((b) => b.onclick = () => openStaffList(b.dataset.sf));
   $('sheet').querySelectorAll('[data-hr]').forEach((b) => b.onclick = () => openHire(b.dataset.hr));

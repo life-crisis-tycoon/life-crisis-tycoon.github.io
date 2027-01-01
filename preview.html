@@ -260,6 +260,12 @@ html[data-lang=ko] body,html[data-lang=ko] h1,html[data-lang=ko] h2,html[data-la
 #obj .nx{margin:0;box-shadow:0 3px 0 var(--gold-d)}
 .rl.tap{pointer-events:auto}
 .stHead{position:sticky;top:-10px;z-index:2;background:var(--bg);padding:6px 0 4px;margin-top:-6px}
+.tmAB{display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:11.5px;font-weight:900;color:var(--muted)}.tmAB button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:2px 12px;font-weight:900}.tmAB button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.tmSeg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--line);border-radius:14px;padding:4px;margin:10px 0 12px}.tmSeg button{border:0;border-radius:11px;padding:11px 6px;background:transparent;color:var(--muted);font:700 16px Fredoka}.tmSeg button.on{background:var(--green);color:#fff;box-shadow:0 3px 0 var(--green-d)}
+.tmNeed{background:#FFF4D6;border:2px solid #F3D27A;border-radius:16px;padding:10px 12px;margin-bottom:12px}.tmNeed b{display:block;font-size:14.5px;font-weight:900;margin-bottom:8px}.tmNeed div{display:flex;flex-wrap:wrap;gap:8px}.tmNeed button{border:2px solid var(--green);background:#fff;color:var(--green-d);border-radius:999px;padding:7px 12px;font-weight:900;font-size:13px}.tmNeed button.on{background:var(--green);color:#fff}
+.tmEmpty{display:block;width:100%;border:2px dashed var(--green);background:#EAF7EE;color:var(--green-d);border-radius:14px;padding:12px;margin-bottom:6px;font:700 15px Fredoka;text-align:left}
+.tmBar{position:sticky;bottom:-2px;margin:10px -4px 0;padding:10px 4px 4px;background:linear-gradient(rgba(241,242,245,0),var(--bg) 35%)}.tmBar .btn{width:100%;padding:14px;font-size:18px}
+.tmBack{border:0;background:none;font:700 15px Fredoka;color:var(--blue);padding:4px 0 8px;margin-right:44px}
 .stGroup{display:flex;align-items:center;gap:8px;margin:12px 0 6px;padding-left:8px;border-left:5px solid}
 .stGroup b{font:700 16px Fredoka}.stGroup span{flex:1;font-size:12px;font-weight:800;color:var(--muted)}
 .stGroup button{border-radius:999px;padding:4px 10px;font-weight:800;font-size:12.5px}
@@ -464,7 +470,7 @@ html[data-lang=ko] body,html[data-lang=ko] h1,html[data-lang=ko] h2,html[data-la
 <div id="modal"><div class="box" id="modalBox"></div></div>
 
 
-<script type="module" src="./game_preview.js?v=1798841949"></script>
+<script type="module" src="./game_preview.js?v=1798842058"></script>
 
 <style>#pv{position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:99999;background:#fff;border-radius:16px;box-shadow:0 3px 0 rgba(0,0,0,.15);padding:8px;font:800 12px 'Open Sans',sans-serif;display:flex;flex-wrap:wrap;gap:4px;align-items:center;flex-wrap:nowrap}
 #pv select,#pv button{font:inherit;border-radius:10px;border:2px solid #E3E6EC;background:#F4F6F9;padding:5px 7px}#pv select{max-width:120px}#pv button.on{background:#22305A;color:#fff;border-color:#22305A}
