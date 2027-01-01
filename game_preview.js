@@ -6207,7 +6207,7 @@ function startGame() {
   assignStaff(); restoreVisitors(); refreshCandidates(); updateBadge();
   setSpeed(1); placeDesk(); AU.startMusic(S.city);
   show('game'); view.tx = -0.6; view.tz = -1.6; view.half = 15.5; view.yaw = Math.PI / 4; view.pitch = 0.72; view.yawT = view.pitchT = null;
-  if (innerWidth / innerHeight < 0.8) { try { const h = deskSpot(); view.tx = (view.tx + h.x) / 2; view.tz = (view.tz + h.z) / 2; } catch (e) {} } // a phone held upright sees a narrow strip: centre it between the rooms and the reception, not on the rooms only
+  if (innerWidth / innerHeight < 0.8) { try { const h = deskSpot(); view.tx += (h.x - view.tx) * 0.7; view.tz += (h.z - view.tz) * 0.7; } catch (e) {} } // a phone held upright sees a narrow strip: centre it between the rooms and the reception, not on the rooms only
   placeCam();
   if (S.chat.length) { $('bnFrom').textContent = S.chat[0].from.toUpperCase(); $('bnText').innerHTML = S.chat[0].text; }
 }
