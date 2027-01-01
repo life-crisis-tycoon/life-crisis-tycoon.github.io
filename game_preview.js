@@ -759,6 +759,7 @@ function repathWalkers() {
   if (!S || !R || !R.visitors) return;
   const fix = (o) => { if (!o.av || !o.path || !o.path.length || !pathBad(o.av.position, o.path)) return; const end = o.path[o.path.length - 1], np = findPath(o.av.position, end); if (np.length) o.path = np; };
   for (const v of R.visitors) fix(v); for (const rs of R.staff || []) if (rs.mode === 'walk') fix(rs);
+  for (const v of R.visitors) if ((v.state === 'wait' || v.state === 'toWait') && v.spot && spotInRoom(v.spot)) { if (v.spot.busy === v) v.spot.busy = null; v.spot = null; poseStand(v.av.userData.p); seatVisitor(v); } // a room now covers their waiting place: they find another
 }
 // furniture footprints become obstacles for the walk grid (people go around sofas, desks, poufs, beds…): every mesh between knee and chest height
 // built-in-code pieces are measured once, before batching merges them into one big mesh; the 3D-model pieces (swap groups, never batched) every time one loads; rugs are walked on
@@ -3448,13 +3449,15 @@ function nearRoomSpot(v) {
   for (const p of room.waitPts) { if (p.busy && !R.visitors.includes(p.busy)) p.busy = null; if (!p.busy && okPt(p)) return p; }
   return null;
 }
+// a waiting place that a room now covers (a room built over a bench or a standing spot) is never handed out: people used to wait inside that room
+const spotInRoom = (p) => S.rooms.some((o) => { const q = roomRect(o); return p.x > q.x0 - 0.15 && p.x < q.x1 + 0.15 && p.z > q.z0 - 0.15 && p.z < q.z1 + 0.15; });
 // a free bench seat near the door of the room they wait for comes first: sitting beats standing
 function benchFor(v) {
   const room = v.target != null && R.rooms[v.target]; if (!room || room.closed) return null; const d0 = doorPt(room.def, 0.5); let best = null, bd = 8;
-  for (const w of WAIT_SPOTS) { if (!w.bench) continue; if (w.busy && !R.visitors.includes(w.busy)) w.busy = null; if (w.busy) continue; const d = Math.hypot(w.x - d0.x, w.z - d0.z); if (d < bd) { bd = d; best = w; } }
+  for (const w of WAIT_SPOTS) { if (!w.bench) continue; if (w.busy && !R.visitors.includes(w.busy)) w.busy = null; if (w.busy || w.blocked || spotInRoom(w)) continue; const d = Math.hypot(w.x - d0.x, w.z - d0.z); if (d < bd) { bd = d; best = w; } }
   return best;
 }
-const waitSpotFor = (v) => benchFor(v) || nearRoomSpot(v) || WAIT_SPOTS.find((s) => !s.busy && !s.blocked);
+const waitSpotFor = (v) => benchFor(v) || nearRoomSpot(v) || WAIT_SPOTS.find((s) => !s.busy && !s.blocked && !spotInRoom(s));
 function seatVisitor(v) {
   const spot = waitSpotFor(v) || OVERFLOW.find((s) => !s.busy || !R.visitors.includes(s.busy)); v.prog = 0;
   if (!spot) { floatAt(v.av.position, '🚪 ' + t('cmp.crowd')); v.crowdOut = true; leave(v, false); return; }
@@ -4235,7 +4238,7 @@ function leave(v, quiet) {
     S.left++; if (!hasRoom(PROBLEMS[v.prob].room)) { S.miss = S.miss || {}; S.miss[PROBLEMS[v.prob].room] = (S.miss[PROBLEMS[v.prob].room] || 0) + 1; } outcome(false); AU.sfx('bad'); vb('left', 0 - (v.known && !isMystK(v.prob) && !hasRoom(PROBLEMS[v.prob].room) ? 0.8 : PROBLEMS[v.prob].care ? 2.5 : 1.8) - (v.vip ? 10 : 0)); /* balanced so ~65 % success holds vibes steady; above that they climb */ if (v.vip) { chat('🤳 ' + v.name, t('vip.roast'), '💀'); toast('👑 ' + t('vip.roast'), 3200); } floatAt(v.av.position, t('v.lost'), true);
     if (v.known && !hasRoom(PROBLEMS[v.prob].room)) tip('noRoom');
     const need = v.known ? PROBLEMS[v.prob].room : null;
-    if (v.noLoo || Math.random() < 0.3) chat(t('from.review') + ' · ' + v.name + ', ' + v.age, v.noLoo ? t('rev.noLoo') : v.known && isMystK(v.prob) ? t('rev.myst') : need && !hasRoom(need) ? t('rev.noRoom', { room: rn(need) }) : crnd(tList('rev.bad')), '😤');
+    if (v.noLoo || Math.random() < 0.3) chat(t('from.review') + ' · ' + v.name + ', ' + v.age, v.noLoo ? t('rev.noLoo') : v.known && isMystK(v.prob) ? revPick([t('rev.myst')].concat(tList('rev.myst2'))) : need && !hasRoom(need) ? t('rev.noRoom', { room: rn(need) }) : revPick(tList('rev.bad').concat(tList('rev.bad2'))), '😤');
     if (Math.random() < 0.6) dropLitter(v.av.position.x, v.av.position.z);
   }
   v.icon.material = iconTex('😤'); setPath(v, exitPath(v)); v.state = 'angry';
@@ -4380,6 +4383,7 @@ function verdict(kind = 'health') {
   S.cash += cash; vb('insp', 0 + T[1]); if (T[2]) addKudos(T[2]); if (T[0] > 0) incCnt('insp');
   const m = (cash >= 0 ? '+' : '−') + money(Math.abs(cash)), v = (T[1] >= 0 ? '+' : '−') + Math.abs(T[1]) + '%';
   chat(t('ik.' + kind), t('iv.' + tier) + ' · ' + t('iv.p', { s: sc, m, v }), INSP[kind].e);
+  if (T[0] > 0 && (S.inspSeen = (S.inspSeen || 0) + 1) > 1) { toast(INSP[kind].e + ' ' + t('ik.' + kind) + ' · ' + t('iv.' + tier) + ' · ' + sc + '/100 · ' + m, 3600); return; } // a pass is a small notice (after the first one); a warning or a fail still stops you with the reasons
   const why = ded.slice(0, 3).map(([k, n]) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${t('iv.r.' + k)}</span><b>−${n}</b></div>`).join('');
   modal(`<div style="font-size:44px">${tier === 'gold' ? '🏆' : tier === 'fail' ? '❌' : INSP[kind].e}</div><h2>${t('ik.' + kind)} · ${t('iv.' + tier)}</h2><p style="font:700 22px Fredoka">${sc}/100</p><p>${t('iv.p', { s: sc, m, v })}</p>
   ${streak > 0 ? `<p style="font-weight:800;color:#B7791F">🔥 ${t('iv.streak', { n: S.inspStreak, p: Math.round(streak * 20) })}</p>` : ''}${T[0] < 0 ? `<p style="font-weight:800;color:var(--red)">🔁 ${t('iv.back', { n: tier === 'fail' ? 1 : 2 })}</p>` : ''}${why ? `<div class="receipt" style="text-align:left"><div style="font-weight:800;margin-bottom:4px">${t('iv.lost')}</div>${why}</div>` : ''}
@@ -4499,6 +4503,8 @@ function openResearch() {
 function toast(html, ms = 2600) { const el = $('toast'); el.innerHTML = html; el.classList.add('on'); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove('on'), ms); }
 // The HQ chat has two tabs: Important (decisions, problems, news that matters; the badge counts these) and All (adds jokes, hellos,
 // ambience). Messages with `act` carry real choices: each option has an effect in the game and the sender answers.
+// a review line not used in the last few reviews (they used to repeat within minutes)
+const revRecent = []; function revPick(list) { const fresh = list.filter((x) => !revRecent.includes(x)); const x = crnd(fresh.length ? fresh : list); revRecent.push(x); if (revRecent.length > Math.min(6, list.length - 1)) revRecent.shift(); return x; }
 function chat(from, text, icon = '💬', o = {}) {
   if (S && S.mode === 'career' && String(from).startsWith(t('from.review')) && !o.act) text = '<b style="color:#E3A008">' + '★'.repeat(clamp(Math.round(S.vibes / 20), 1, 5)) + '☆'.repeat(5 - clamp(Math.round(S.vibes / 20), 1, 5)) + '</b> ' + text;
   const m = { from, text, day: S.day, icon, fun: !!o.fun }; if (o.act) m.act = o.act;
@@ -4893,6 +4899,10 @@ const WFH_ROLES = ['researcher', 'coach', 'therapist'];
 const staffById = (id) => R.staff.find((rs) => rs.data.id === id);
 const visById = (id) => R.visitors.find((v) => v.id === id && ['toWait', 'wait', 'queue', 'toQueue', 'checkin'].includes(v.state));
 const ACTS = {
+  raise: { live: (a) => !!S.staff.find((x) => x.id === a.id) && S.day - a.day <= 2,
+    opts: (a) => { const st = S.staff.find((x) => x.id === a.id), first = st ? st.name.split(' ')[0] : ''; return [
+      { id: 'yes', main: true, label: '👍 ' + t('raise.yes'), reply: t('raise.ok', { name: first }), run: () => { if (!st) return; st.wage += a.up; st.energy = 1; save(); } },
+      { id: 'no', label: t('raise.no'), reply: t('raise.grumpy', { name: first }), run: () => { if (!st) return; st.grumpy = S.day; save(); } }]; } },
   inc: { live: (a) => { const x = incOf(a.room); return !!x && x.techT == null; },
     opts: (a) => { const x = incOf(a.room), c = x ? expressCost(x) : 0; return [
       { id: 'exp', main: true, label: '🧰 ' + t('inc.express', { m: money(c) }), ok: S.cash >= c, reply: t('inc.fixedX', { room: rn((S.rooms.find((q) => q.id === a.room) || {}).type) }), run: () => incExpress(a.room) },
@@ -5118,8 +5128,8 @@ function dayTick(dt) {
     plotOf().lots.forEach((_, i) => { if (lotSt(i) === 'pending' && S.day >= lotDay(i)) lotOwned(i); });
     if (S.day >= S.nextInspect) { S.nextInspect = S.day + 7; S.inspectAt = 15 + Math.random() * 30; } // one inspection a week (a failed or warned one gets a re-check sooner, see verdict)
     if (S.day >= 2 && Math.random() < (cityOf().power ? 0.7 : 0.5)) S.evAt = 10 + Math.random() * 35;
-    if (S.day >= 3 && S.staff.length >= 3 && Math.random() < 0.3) S.raiseAt = 20 + Math.random() * 25;
-    else if (S.mode === 'career' && S.city !== 'london' && S.day >= 30 && S.staff.length >= 2 && Math.random() < 0.3) S.lifeAt = 15 + Math.random() * 35;
+    if (S.day >= 3 && S.staff.length >= 3 && Math.random() < 0.12) S.raiseAt = 20 + Math.random() * 25;
+    else if (S.mode === 'career' && S.city !== 'london' && S.day >= 30 && S.staff.length >= 2 && Math.random() < 0.12) S.lifeAt = 15 + Math.random() * 35;
     for (const st of S.staff) if (st.wfh && !WFH_ROLES.includes(st.role)) st.wfh = false;
     for (const st of S.staff) if (st.wfh && S.day % 5 === 0 && !(st.awayT > 0)) { st.awayT = DAY_LEN * 0.95; chat(st.name + ' · ' + roleN(st.role), t('life.wfhOn'), '🏠'); }
     poachCheck();
@@ -5140,8 +5150,10 @@ function dayTick(dt) {
       const loanPay = S.loan ? Math.min(S.loan.left, S.loan.per) : 0; if (S.loan) { S.loan.left -= loanPay; if (S.loan.left <= 0) S.loan = null; }
       const elec = elecPerDay() * ELEC_K * RENT_EVERY; S.adUses = 0;
       S.cash -= RENT + wages + loanPay + elec;
-      modal(`<div style="font-size:44px">🧾</div><h2>${t('rent.title')}</h2><p>${t('rent.p')}</p><div class="receipt"><div><span>${t('rent.rent')}</span><span>-${money(RENT)}</span></div><div><span>${t('rent.wages')}</span><span>-${money(wages)}</span></div><div><span>⚡ ${t('bill.elec')}</span><span>-${money(elec)}</span></div>${loanPay ? `<div><span>${t('loan.pay')}</span><span>-${money(loanPay)}</span></div>` : ''}<div style="border-top:2px dashed var(--sh);margin-top:4px;padding-top:6px"><span>${t('rent.left')}</span><span>${money(S.cash)}</span></div></div><button class="btn g" id="mOk" style="width:100%">${t('rent.ok')}</button>`);
-      $('mOk').onclick = closeModal;
+      const billTot = RENT + wages + loanPay + elec; S.rentSeen = (S.rentSeen || 0) + 1;
+      if (S.cash < 0 || S.rentSeen <= 2) { // the full receipt the first two times, or when it puts you in the red; otherwise a small notice
+        modal(`<div style="font-size:44px">🧾</div><h2>${t('rent.title')}</h2><p>${t('rent.p')}</p><div class="receipt"><div><span>${t('rent.rent')}</span><span>-${money(RENT)}</span></div><div><span>${t('rent.wages')}</span><span>-${money(wages)}</span></div><div><span>⚡ ${t('bill.elec')}</span><span>-${money(elec)}</span></div>${loanPay ? `<div><span>${t('loan.pay')}</span><span>-${money(loanPay)}</span></div>` : ''}<div style="border-top:2px dashed var(--sh);margin-top:4px;padding-top:6px"><span>${t('rent.left')}</span><span>${money(S.cash)}</span></div></div><button class="btn g" id="mOk" style="width:100%">${t('rent.ok')}</button>`);
+        $('mOk').onclick = closeModal; } else toast('🧾 ' + t('rent.title') + ' · −' + money(billTot), 3200);
       chat(t('from.landlord'), t('landlord.thanks'), '🏠', { fun: true }); tip('rent');
       const wk = S.earned - (S.earnedAtBill || 0); S.earnedAtBill = S.earned; const wkLeft = S.left - (S.leftAtBill || 0), wkServ = S.served - (S.servedAtBill || 0), miss = S.miss || {}; S.leftAtBill = S.left; S.servedAtBill = S.served; S.miss = {};
       if (S.cash < -5000 && !S.bailout) { // first time under: the bank steps in once instead of ending the run
@@ -5584,9 +5596,8 @@ function staffEnergy(rs, dt) {
 function raiseRequest() {
   const cand = S.staff.filter((s) => s.skill >= 2 && !s.grumpy && (s.raiseDay == null || s.raiseDay < S.day - 5)); if (!cand.length) return;
   const st = crnd(cand), up = Math.round(st.wage * 0.1 / 10) * 10; st.raiseDay = S.day;
-  modal(`<img src="${portrait(st)}" style="width:80px;height:80px;border-radius:20px"><h2>${t('raise.title', { name: st.name.split(' ')[0] })}</h2><p>${t('raise.p', { m: money(up) })}</p><div class="row2" style="margin-top:10px"><button class="btn y" id="rNo">${t('raise.no')}</button><button class="btn g" id="rYes">${t('raise.yes')}</button></div>`);
-  $('rYes').onclick = () => { closeModal(); st.wage += up; st.energy = 1; toast(t('raise.ok', { name: st.name.split(' ')[0] })); save(); };
-  $('rNo').onclick = () => { closeModal(); st.grumpy = S.day; chat(st.name + ' · ' + roleN(st.role), t('raise.grumpy', { name: st.name.split(' ')[0] }), '😒'); save(); };
+  // no pop-up any more: a message with two answers (the game keeps running); left unanswered for 2 days, the request lapses quietly
+  chat(st.name + ' · ' + roleN(st.role), t('raise.title', { name: st.name.split(' ')[0] }) + ' ' + t('raise.p', { m: money(up) }), '💰', { act: { k: 'raise', id: st.id, up, day: S.day } });
 }
 function lifeEvent() {
   const cand = S.staff.filter((s) => !(s.awayT > 0) && (s.lifeDay == null || s.lifeDay < S.day - 6)); if (!cand.length) return;
@@ -5828,11 +5839,11 @@ function evPatience() { if (!S.ev) return 1; const k = S.ev.k; return k === 'wif
 function startEvent() {
   const keys = Object.keys(EVENTS).filter((k) => k !== 'leak' || ((S.city || 'london') === 'london' && S.rooms.some((r) => !ROOMS[r.type].staffOnly)));
   const k = cityOf().power && RNG() < 0.5 ? 'power' : cityOf().hot && RNG() < 0.45 ? 'heat' : rnd(keys.filter((x) => (x !== 'power' || cityOf().power) && (x !== 'heat' || cityOf().hot))); // power cuts and heatwaves only where the city has them (that's where the generator and the AC are sold)
-  let genRun = false;
+  let genRun = false, genSaid = false;
   if (k === 'power' && S.gen) {
-    if (S.genBroken) chat(t('from.hq'), t('gen.stillBroken'), '🔧', { act: { k: 'gen' } });
-    else if (genFuel() <= 0) chat(t('from.hq'), t('gen.empty'), '⛽', { act: { k: 'gen' } });
-    else if (RNG() < 0.18) { S.genBroken = true; chat(t('from.hq'), t('gen.broke'), '💥', { act: { k: 'gen' } }); }
+    if (S.genBroken) { chat(t('from.hq'), t('gen.stillBroken'), '🔧', { act: { k: 'gen' } }); genSaid = true; }
+    else if (genFuel() <= 0) { chat(t('from.hq'), t('gen.empty'), '⛽', { act: { k: 'gen' } }); genSaid = true; }
+    else if (RNG() < 0.18) { S.genBroken = true; chat(t('from.hq'), t('gen.broke'), '💥', { act: { k: 'gen' } }); genSaid = true; }
     else genRun = true;
   }
   if (genRun) {
@@ -5854,7 +5865,7 @@ function startEvent() {
     const drip = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.2, 8), mat('#7FC7F0')); drip.rotation.x = Math.PI; drip.position.set(room.cx + 0.6, 2.4, room.cz + 0.6); scene.add(drip); pd.userData.drip = drip;
     const leak = { mesh: pd, heavy: true, leak: r.id }; R.litter.push(leak); S.ev.obj = leak; S.ev.fixT = 45;
     chat(t('from.hq'), t('ev.leak', { room: rn(r.type) }) + ' ' + t('ev.leakD'), '💧', { act: { k: 'leak' } });
-  } else chat(t('from.hq'), t('ev.' + k) + ' ' + (k === 'heat' ? t('ev.heatD2', { o: Math.round(outsideT()) }) : t('ev.' + k + 'D')) + ({ power: 1, heat: 1 }[k] ? ' ' + t('ev.fix.' + k) : ''), EVENTS[k].e, k === 'heat' ? { act: { k: 'heat' } } : {});
+  } else if (!genSaid) chat(t('from.hq'), t('ev.' + k) + ' ' + (k === 'heat' ? t('ev.heatD2', { o: Math.round(outsideT()) }) : t('ev.' + k + 'D')) + ({ power: 1, heat: 1 }[k] ? ' ' + t('ev.fix.' + k) : ''), EVENTS[k].e, k === 'heat' ? { act: { k: 'heat' } } : {});
   if (k === 'power') renderer.toneMappingExposure = 0.5;
   toast(EVENTS[k].e + ' ' + (k === 'leak' ? t('ev.leak', { room: rn(R.rooms[S.ev.room].type) }) : t('ev.' + k)), 2600);
 }
@@ -6195,7 +6206,9 @@ function startGame() {
   spawnManager();
   assignStaff(); restoreVisitors(); refreshCandidates(); updateBadge();
   setSpeed(1); placeDesk(); AU.startMusic(S.city);
-  show('game'); view.tx = -0.6; view.tz = -1.6; view.half = 15.5; view.yaw = Math.PI / 4; view.pitch = 0.72; view.yawT = view.pitchT = null; placeCam();
+  show('game'); view.tx = -0.6; view.tz = -1.6; view.half = 15.5; view.yaw = Math.PI / 4; view.pitch = 0.72; view.yawT = view.pitchT = null;
+  if (innerWidth / innerHeight < 0.8) { try { const h = deskSpot(); view.tx = (view.tx + h.x) / 2; view.tz = (view.tz + h.z) / 2; } catch (e) {} } // a phone held upright sees a narrow strip: centre it between the rooms and the reception, not on the rooms only
+  placeCam();
   if (S.chat.length) { $('bnFrom').textContent = S.chat[0].from.toUpperCase(); $('bnText').innerHTML = S.chat[0].text; }
 }
 function startNew(city) {
