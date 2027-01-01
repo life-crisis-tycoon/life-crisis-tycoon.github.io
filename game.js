@@ -729,7 +729,21 @@ function makeGrid(rooms) {
   return blk;
 }
 let BASE_BLK = null, GRID_HOLD = false; // GRID_HOLD: a game loading all its rooms rebuilds the walk grid once at the end, not after each room
-function rebuildGrid() { if (GRID_HOLD) return; gridBlk = makeGrid(S.rooms); }
+function rebuildGrid() { if (GRID_HOLD) return; gridBlk = makeGrid(S.rooms); repathWalkers(); }
+// a room placed, moved or sold while people are walking: anyone whose remaining route now runs through a wall gets a new route (they used to walk straight through the new room)
+function pathBad(from, path) {
+  let a = { x: from.x, z: from.z }, prev = -1;
+  for (let k = 0; k < path.length; k++) { const b = path[k], n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2));
+    for (let m = 1; m <= n; m++) { const [i, j] = ci(a.x + (b.x - a.x) * m / n, a.z + (b.z - a.z) * m / n); if (i < 0 || j < 0 || i >= GW || j >= GH) continue; const c = j * GW + i;
+      if (prev >= 0 && c !== prev && !crossOK(prev, c)) return true; if (gridBlk[c] && k < path.length - 1) return true; prev = c; }
+    a = b; }
+  return false;
+}
+function repathWalkers() {
+  if (!S || !R || !R.visitors) return;
+  const fix = (o) => { if (!o.av || !o.path || !o.path.length || !pathBad(o.av.position, o.path)) return; const end = o.path[o.path.length - 1], np = findPath(o.av.position, end); if (np.length) o.path = np; };
+  for (const v of R.visitors) fix(v); for (const rs of R.staff || []) if (rs.mode === 'walk') fix(rs);
+}
 // furniture footprints become obstacles for the walk grid (people go around sofas, desks, poufs, beds…): every mesh between knee and chest height
 // built-in-code pieces are measured once, before batching merges them into one big mesh; the 3D-model pieces (swap groups, never batched) every time one loads; rugs are walked on
 function roomObs(room) { const g = room.g; g.updateMatrixWorld(true); const skip = new Set([...(room.wallG || []), room.door && room.door.g]), bx = new THREE.Box3(), first = !room.obs0, st = [], sw = [];
@@ -775,7 +789,7 @@ let VIA_SPOTS = [];
 function findPath(from, to, loose) {
   if (!loose && to && to.via && Math.hypot(from.x - to.via.x, from.z - to.via.z) > 0.05) return findPath(from, to.via).concat([{ x: to.x, z: to.z }]); // into a cubicle: to its door first, then straight in
   if (!loose && from) { const vs = VIA_SPOTS.find((s) => s !== to && R.rooms[s.room0.id] === s.room0 && Math.hypot(s.x - from.x, s.z - from.z) < 0.35); if (vs) return [{ x: vs.via.x, z: vs.via.z }].concat(findPath(vs.via, to)); } // out of a cubicle: straight out of its door first
-  if (!Number.isFinite(to.x) || !Number.isFinite(to.z) || !Number.isFinite(from.x) || !Number.isFinite(from.z)) { console.warn('[findPath] bad point', JSON.stringify(from), JSON.stringify(to), new Error().stack.split('\n').slice(2, 5).join(' | ')); return []; }
+  if (!Number.isFinite(to.x) || !Number.isFinite(to.z) || !Number.isFinite(from.x) || !Number.isFinite(from.z)) { console.warn('[findPath] bad point', JSON.stringify({ x: from && from.x, z: from && from.z }), JSON.stringify({ x: to && to.x, z: to && to.z }), new Error().stack.split('\n').slice(2, 5).join(' | ')); return []; }
   const [si, sj] = ci(from.x, from.z), [ti, tj] = ci(to.x, to.z);
   const N = GW * GH, inB = (i, j) => i >= 0 && j >= 0 && i < GW && j < GH;
   if (inB(si, sj) && !inB(ti, tj)) { const ex = clamp(to.x, G0x + 0.3, G0x + GW * GCs - 0.3), ez = clamp(to.z, G0z + 0.3, G0z + GH * GCs - 0.3); return findPath(from, { x: ex, z: ez }).concat([{ x: to.x, z: to.z }]); } // leaving the map: walk to its edge properly, then out
@@ -3269,7 +3283,7 @@ function ixPoint(v, st, room, where) {
   if (where === 'near') { const dx = st.av.position.x - c.x, dz = st.av.position.z - c.z, d = Math.hypot(dx, dz) || 1; const x = c.x + dx / d * 0.75, z = c.z + dz / d * 0.75; return { x, z, rot: Math.atan2(c.x - x, c.z - z) }; }
   if (pts[where]) return pts[where];
   if (where.startsWith('piece:')) { const re = new RegExp(where.slice(6), 'i'); let hit = null; room.g.traverse((o) => { if (!hit && (re.test(o.name || '') || re.test(o.userData.glb || '') || re.test(o.userData.kit || ''))) hit = o; });
-    if (hit) { _fb.setFromObject(hit); const cx = (_fb.min.x + _fb.max.x) / 2, cz = (_fb.min.z + _fb.max.z) / 2, dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz) || 1, x = cx + dx / d * 0.8, z = cz + dz / d * 0.8; return { x, z, rot: Math.atan2(cx - x, cz - z) }; } }
+    if (hit) { _fb.setFromObject(hit); if (_fb.isEmpty()) return null; /* an empty piece (no mesh yet) has no centre: its box maths gave NaN and sent the carer off the map */ const cx = (_fb.min.x + _fb.max.x) / 2, cz = (_fb.min.z + _fb.max.z) / 2, dx = c.x - cx, dz = c.z - cz, d = Math.hypot(dx, dz) || 1, x = cx + dx / d * 0.8, z = cz + dz / d * 0.8; return { x, z, rot: Math.atan2(cx - x, cz - z) }; } }
   return null;
 }
 // a carer's few steps inside their own room: a small A* on a 15 cm grid of the room, around the furniture (room.obs), then
@@ -3296,7 +3310,7 @@ function ixRoute(room, from, to, pad = 0.2) {
 }
 function ixGo(v, st, room, where, pose) {
   if (where === 'home') { if (st.ixGo && !st.ixGo.back) st.ixGo = { back: true, av: st.av, ph: 0, path: ixRoute(room, st.av.position, st.target) }; return; } // a few steps inside the room, round the furniture (the house walk grid would send them out by the door)
-  const p = ixPoint(v, st, room, where) || (where !== 'near' ? ixPoint(v, st, room, 'near') : null); if (!p) return;
+  let p = ixPoint(v, st, room, where) || (where !== 'near' ? ixPoint(v, st, room, 'near') : null); if (p && !(Number.isFinite(p.x) && Number.isFinite(p.z))) p = null; if (!p) return;
   st.ixGo = { av: st.av, ph: 0, path: ixRoute(room, st.av.position, p), face: p.rot, pose }; poseStand(st.av.userData.p);
 }
 function ixStaffWalk(rs, dt) { // from staffAttend: true while the carer is away from their spot for a scene
@@ -5235,6 +5249,7 @@ function step(dt, now = performance.now(), rdt = dt) {
   adUpdate(dt);
   for (const v of R.visitors.slice()) visitorUpdate(v, dt);
   for (const rs of R.staff) {
+    if (!Number.isFinite(rs.av.position.x) || !Number.isFinite(rs.av.position.z)) { rs.ixGo = null; const sp = rs.target && Number.isFinite(rs.target.x) ? rs.target : postSpot(rs); if (sp) settle(rs, sp); else rs.av.position.set(3, 0.1, 11); } // safety net: never leave someone lost at NaN
     if (rs.mode === 'walk') { if (stepWalker(rs, dt, 2.6)) { rs.mode = rs.onBreak ? 'break' : rs.data.role === 'maint' && rs.at !== 'train' && rs.at !== 'heal' ? 'free' : 'there'; settle(rs, rs.target); rs.busyPose = null; } }
     else if (rs.mode === 'there') staffAttend(rs, dt);
     else if (rs.target && !rs.target.sit) rs.av.userData.p.body.position.y = Math.sin(now / 400 + rs.data.id) * 0.015;
