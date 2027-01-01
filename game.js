@@ -3694,7 +3694,7 @@ function trainTick(dt) {
 }
 // ---- sick staff
 function infect(d) {
-  const E = S.epi; if (!E || E.ph !== 'on' || d.sick || d.cert >= 2 || d.awayT > 0) return;
+  const E = S.epi; if (!E || E.ph !== 'on' || d.sick || d.immune || d.cert >= 2 || d.awayT > 0) return; // trained or already had it: can't catch it
   if (sickN() >= Math.floor(S.staff.length * 0.5)) return; // never more than half the team at once (for now)
   d.sick = 1; d.sickT = DAY_LEN * 2; E.cases = (E.cases || 0) + 1; E.quiet = 0;
   chat(d.name + ' · ' + roleN(d.role), t('epi.caught'), '🤒'); toast('🤒 ' + t('epi.caughtT', { name: d.name.split(' ')[0] }), 2600); AU.sfx('pop');
@@ -3713,7 +3713,7 @@ function sendPharm(st) {
 }
 function sendHome(st) {
   const rs = R.staff.find((x) => x.data === st); if (st.train) { st.train = null; if (rs) leaveTraining(rs); }
-  st.sick = 0; st.sickHome = 1; st.awayT = DAY_LEN * (1 + Math.random()); // 1–2 days at home, not contagious there
+  st.sick = 0; st.sickHome = 1; st.immune = 1; st.awayT = DAY_LEN * (1 + Math.random()); // 1–2 days at home, not contagious there; back immune
   chat(st.name + ' · ' + roleN(st.role), t('epi.home'), '🏠'); save();
 }
 // ---- the epidemic itself
@@ -3722,13 +3722,13 @@ function epiDay() { // called at each new day
   if (S.epiNext == null) { S.epiNext = S.day + 6; setTimeout(() => { chat(t('from.hq'), t('trn.unl'), '🎓'); toast('🎓 ' + t('trn.unlT'), 3500); }, 1200); }
   const E = S.epi;
   if (E && E.ph === 'ann' && S.day >= E.day) {
-    Object.assign(E, { ph: 'on', d0: S.day, el: 0, quiet: 0, cases: 0, wt: 3 });
-    chat(t('from.hq'), t('epi.start'), '🦠'); toast('🦠 ' + t('epi.startT'), 3500); AU.sfx('siren');
+    Object.assign(E, { ph: 'on', d0: S.day, el: 0, quiet: 0, cases: 0, wt: 3, inspIn: DAY_LEN * 1.5 }); // a fixed 2-day outbreak; the inspector comes once, at midday on day 2
+    chat(t('from.hq'), t('epi.start') + ' ' + t('epi.inspPlan'), '🦠'); toast('🦠 ' + t('epi.startT'), 3500); AU.sfx('siren');
   } else if (!E && S.day >= S.epiNext - 1) {
     if (S.em || (S.emBurst || 0) > 0 || S.emAt > 0) { S.epiNext = S.day + 2; return; } // never on top of another emergency
     S.epi = { ph: 'ann', day: S.day + 1 }; chat(t('from.hq'), t('epi.ann'), '🦠');
     setTimeout(() => { if (!S.epi || modalPaused) return; modal(`<div style="font-size:46px">🦠</div><h2>${t('epi.annT')}</h2><p>${t('epi.annP')}</p>
-      <div class="receipt" style="text-align:left;font-size:13.5px"><div>🎓 ${t('epi.tip1')}</div><div>🧹 ${t('epi.tip2')}</div><div>💊 ${t('epi.tip3')}</div></div>
+      <div class="receipt" style="text-align:left;font-size:13.5px"><div>🏠 ${t('epi.tip4')}</div><div>🎓 ${t('epi.tip1')}</div><div>🧹 ${t('epi.tip2')}</div><div>💊 ${t('epi.tip3')}</div><div>🕵️ ${t('epi.inspPlan')}</div></div>
       <div class="row2" style="margin-top:8px"><button class="btn y" id="eStaff">👥 ${t('epi.staffBtn')}</button><button class="btn g" id="mOk">${t('insp.ok')}</button></div>`);
       $('mOk').onclick = closeModal; $('eStaff').onclick = () => { closeModal(); openStaffList('all'); }; }, 600);
   }
@@ -3738,8 +3738,8 @@ function epiTick(dt) {
   trainTick(dt);
   for (const rs of R.staff) {
     const d = rs.data;
-    if (rs.at === 'heal' && rs.mode === 'there') { rs.healT -= dt; if (rs.healT <= 0) { d.sick = 0; rs.at = null; assignStaff(); chat(d.name + ' · ' + roleN(d.role), t('epi.healed'), '💊', { fun: true }); } }
-    if (d.sick && !(d.awayT > 0)) { d.sickT = (d.sickT ?? DAY_LEN * 2) - dt; if (d.sickT <= 0) d.sick = 0; } // gets better on their own after ~2 days
+    if (rs.at === 'heal' && rs.mode === 'there') { rs.healT -= dt; if (rs.healT <= 0) { d.sick = 0; d.immune = 1; rs.at = null; assignStaff(); chat(d.name + ' · ' + roleN(d.role), t('epi.healed'), '💊', { fun: true }); } }
+    if (d.sick && !(d.awayT > 0)) { d.sickT = (d.sickT ?? DAY_LEN * 2) - dt; if (d.sickT <= 0) { d.sick = 0; d.immune = 1; } } // gets better on their own after ~2 days
   }
   const E = S.epi; if (!E || E.ph !== 'on') return;
   E.el = (E.el || 0) + dt;
@@ -3753,19 +3753,17 @@ function epiTick(dt) {
     if (RNG() < 0.15 / EPI_QUIET * work.length * dm * (d.cert === 1 ? 0.5 : 1) * dt) infect(d);
   }
   if (work.length) E.quiet = 0; else E.quiet = (E.quiet || 0) + dt;
-  if (E.quar && !work.length) { E.quar = 0; chat(t('from.hq'), t('epi.reopen'), '🔓'); toast('🔓 ' + t('epi.reopen'), 2800); }
   if (E.brig > 0) { E.brig -= dt; if (E.brig <= 0) { for (const s of S.staff) s.sick = 0; chat(t('epi.brigN'), t('epi.brigDone'), '🧑‍⚕️'); toast('🧑‍⚕️ ' + t('epi.brigDone'), 2800); } }
   const n = S.staff.length, fr = n ? sickN() / n : 0; E.fr = fr;
   if (fr >= 0.25 && fr < 0.4) vb('epi', -5 * dt / DAY_LEN); // 25–40 % of the team sick: −5 % vibes a day
   if (E.cd > 0) E.cd -= dt;
-  if (E.inspIn > 0) { E.inspIn -= dt; if (E.inspIn <= 0) { if (R.inspector) E.inspIn = 4; else spawnInspector('epi'); } }
-  else if (fr >= 0.4 && !(E.cd > 0) && !(R.inspector && R.inspector.kind === 'epi')) { E.inspIn = 12; E.cd = 1e9; chat(t('ik.epi'), t('epi.called'), '🦠'); toast('🦠 ' + t('epi.called'), 2800); } // over 40 %: the health inspector is called in
-  if (E.el >= DAY_LEN && E.quiet >= EPI_QUIET && !E.quar && !(E.inspIn > 0) && !(R.inspector && R.inspector.kind === 'epi')) epiEnd();
+  if (E.inspIn > 0) { E.inspIn -= dt; if (E.inspIn <= DAY_LEN * 0.25 && !E.warned) { E.warned = 1; toast('🦠 ' + t('epi.inspSoon'), 3000); } if (E.inspIn <= 0) { if (R.inspector) E.inspIn = 4; else spawnInspector('epi'); } }
+  if (E.el >= DAY_LEN * 2 && E.inspected && !(R.inspector && R.inspector.kind === 'epi')) epiEnd(); // over after 2 days, always
 }
 function epiEnd() {
   const E = S.epi, clean = !E.pen, bonus = Math.round(RENT * (clean ? 0.6 : 0.25) / 50) * 50;
   S.cash += bonus; vb('epi', clean ? 4 : 1); if (clean) incCnt('epiclean'); S.epiN = (S.epiN || 0) + 1;
-  S.epi = null; S.epiNext = S.day + 15 + Math.floor(Math.random() * 6);
+  S.epi = null; S.epiNext = S.epiN >= 2 ? Infinity : S.day + 15 + Math.floor(Math.random() * 6); // one or two per city, no more
   AU.sfx('cash'); chat(t('from.hq'), '✅ ' + t('epi.over') + ' · +' + money(bonus), '✅');
   modal(`<div style="font-size:46px">✅</div><h2>${t('epi.over')}</h2><p>${t('epi.overP', { n: E.cases || 0, d: Math.max(1, S.day - E.d0 + 1) })}</p>
     <div class="receipt"><div><span>${t('epi.bonus')}</span><span>+${money(bonus)}</span></div></div>
@@ -3778,33 +3776,34 @@ function epiVerdict() { // the epidemic inspector: cleanliness, sick staff still
   const T = { gold: [3, 8, 5], great: [2, 6, 4], pass: [1, 4, 3], warn: [-0.5, -3, 0], fail: [-2.5, -10, 0] }[tier], cash = Math.round(base * T[0] / 50) * 50;
   S.cash += cash; vb('insp', 0 + T[1]); if (T[2]) addKudos(T[2]);
   const E = S.epi; let quar = false;
-  if (E) { E.cd = DAY_LEN / 2; if (tier === 'fail') { E.pen = 1; E.inspIn = DAY_LEN / 2; quar = sickAtWork().length > 0; E.quar = quar ? 1 : 0; } } // a fail: back within half a day
+  if (E) { E.inspected = 1; E.inspIn = 0; if (tier === 'fail' || tier === 'warn') E.pen = 1; } // one visit only: no return visit, no shutdown
   const m = (cash >= 0 ? '+' : '−') + money(Math.abs(cash)), v = (T[1] >= 0 ? '+' : '−') + Math.abs(T[1]) + '%';
   chat(t('ik.epi'), t('iv.' + tier) + ' · ' + t('iv.p', { s: sc, m, v }) + (quar ? ' · 🚫 ' + t('epi.quar') : ''), '🦠');
   const why = ded.slice(0, 3).map(([k, n]) => `<div style="display:flex;justify-content:space-between;gap:8px"><span>${t('iv.r.' + k)}</span><b>−${n}</b></div>`).join('');
   modal(`<div style="font-size:44px">${tier === 'gold' ? '🏆' : tier === 'fail' ? '❌' : '🦠'}</div><h2>${t('ik.epi')} · ${t('iv.' + tier)}</h2><p style="font:700 22px Fredoka">${sc}/100</p><p>${t('iv.p', { s: sc, m, v })}</p>
-  ${quar ? `<p style="font-weight:800;color:var(--red)">🚫 ${t('epi.quarP')}</p>` : ''}${tier === 'fail' ? `<p style="font-weight:800;color:var(--red)">🔁 ${t('epi.back')}</p>` : ''}${why ? `<div class="receipt" style="text-align:left"><div style="font-weight:800;margin-bottom:4px">${t('iv.lost')}</div>${why}</div>` : ''}
+  ${quar ? `<p style="font-weight:800;color:var(--red)">🚫 ${t('epi.quarP')}</p>` : ''}${why ? `<div class="receipt" style="text-align:left"><div style="font-weight:800;margin-bottom:4px">${t('iv.lost')}</div>${why}</div>` : ''}
   <button class="btn g" id="mOk" style="width:100%">${t('insp.ok')}</button>`);
   $('mOk').onclick = closeModal;
 }
 function epiHud() {
   const E = S.epi; if (E.ph === 'ann') return '🦠 ' + t('epi.hudAnn');
   const a = sickAtWork().length; let s = '🦠 ' + t('epi.hud', { a, b: sickHomeN(), d: Math.max(1, S.day - E.d0 + 1) });
-  if (E.quar) s += ' · 🚫 ' + t('epi.quar');
-  else if (!a && E.el >= DAY_LEN * 0.25) s += ' · ⏱ ' + t('epi.quiet', { a: Math.min(EPI_QUIET, Math.floor(E.quiet || 0)), b: EPI_QUIET });
+  if (E.inspIn > 0) s += ' · 🕵️ ' + t('epi.inspIn', { s: Math.ceil(E.inspIn) }); else s += ' · ⏱ ' + t('epi.endsIn', { s: Math.max(0, Math.ceil(DAY_LEN * 2 - E.el)) });
   if (E.brig > 0) s += ' · 🧑‍⚕️ ' + Math.ceil(E.brig) + 's';
   return s;
 }
 function openEpi() {
   const E = S.epi; if (!E) return;
   const n = S.staff.length, fr = n ? sickN() / n : 0, pct = Math.round(fr * 100), canBrig = E.ph === 'on' && !E.brigUsed;
-  const tierTxt = fr >= 0.4 ? t('epi.t3') : fr >= 0.25 ? t('epi.t2') : t('epi.t1');
+  const tierTxt = fr >= 0.25 ? t('epi.t2') : t('epi.t1');
   modal(`<div style="font-size:44px">🦠</div><h2>${E.ph === 'ann' ? t('epi.annT') : t('epi.title')}</h2>
-    ${E.ph === 'on' ? `<p style="font-weight:800">${epiHud().replace('🦠 ', '')}</p><div class="receipt" style="text-align:left;font-size:13.5px"><div><span>${t('epi.sickPct')}</span><span>${pct}%</span></div><div>${tierTxt}</div><div style="font-size:12px;color:var(--muted)">${t('epi.rules')}</div></div>` : `<p>${t('epi.annP')}</p>`}
-    <div class="receipt" style="text-align:left;font-size:13.5px"><div>🎓 ${t('epi.tip1')}</div><div>🧹 ${t('epi.tip2')}</div><div>💊 ${t('epi.tip3')}</div></div>
+    ${E.ph === 'on' ? `<p style="font-weight:800">${epiHud().replace('🦠 ', '')}</p><div class="receipt" style="text-align:left;font-size:13.5px"><div><span>${t('epi.sickPct')}</span><span>${pct}%</span></div><div>${tierTxt}</div></div>` : `<p>${t('epi.annP')}</p>`}
+    <div class="receipt" style="text-align:left;font-size:13.5px"><div>🏠 ${t('epi.tip4')}</div><div>🎓 ${t('epi.tip1')}</div><div>🧹 ${t('epi.tip2')}</div><div>💊 ${t('epi.tip3')}</div><div>🕵️ ${t('epi.inspPlan')}</div></div>
+    ${E.ph === 'on' && sickAtWork().length ? `<button class="btn g" id="eHome" style="width:100%;margin-top:6px">🏠 ${t('epi.homeAll', { n: sickAtWork().length })}</button><p class="sub" style="margin:2px 0 0">${t('epi.homeAllD')}</p>` : ''}
     ${canBrig ? `<button class="btn y" id="eBrig" style="width:100%;margin-top:6px">🧑‍⚕️ ${t('epi.brigBtn', { m: money(BRIG_COST()) })}</button><p class="sub" style="margin:2px 0 0">${t('epi.brigD')}</p>` : E.brig > 0 ? `<p class="sub">🧑‍⚕️ ${t('epi.brigOn')}</p>` : ''}
     <div class="row2" style="margin-top:8px"><button class="btn y" id="eStaff">👥 ${t('epi.staffBtn')}</button><button class="btn g" id="mOk">${t('insp.ok')}</button></div>`);
   $('mOk').onclick = closeModal; $('eStaff').onclick = () => { closeModal(); openStaffList('all'); };
+  if ($('eHome')) $('eHome').onclick = () => { for (const rs of sickAtWork()) sendHome(rs.data); closeModal(); toast('🏠 ' + t('epi.homeAllT'), 2400); };
   if ($('eBrig')) $('eBrig').onclick = () => { const c = BRIG_COST(); if (S.cash < c) { toast(t('build.noCash'), 1600); return; } S.cash -= c; E.brigUsed = 1; E.brig = DAY_LEN / 2; closeModal(); chat(t('epi.brigN'), t('epi.brigGo'), '🧑‍⚕️'); save(); };
 }
 // staff card: course / sick buttons
