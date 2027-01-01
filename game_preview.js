@@ -4464,7 +4464,7 @@ function researchUpdate(dt) {
   let rate = 0;
   for (const rs of R.staff) if (rs.data.role === 'researcher' && R.rooms[rs.at] && R.rooms[rs.at].type === 'lab' && rs.mode === 'there') rate += (0.5 + rs.data.skill * 0.35 * (strOf(rs.data) === 'sharp' ? 1.25 : 1)) * energyF(rs); // a tired researcher is slower all round (and the staff room's breaks keep them fresh)
   S.research.pts += rate * boost() * dt;
-  if (S.research.pts >= PROJECTS[A].cost) { S.research.done.push(A); S.research.active = null; S.research.pts = 0; if (PROJECTS[A].dev) { devDone(PROJECTS[A].dev); return; } const nm = PROJECTS[A].myst ? t('p.' + PROJECTS[A].myst) : t('rp.' + A); toast(t('research.complete', { name: nm }), 3500); chat(t('research.title'), t('research.complete', { name: nm }) + ' ' + t('research.idle'), '🔬'); // the lab then waits for you: say so if (PROJECTS[A].myst) for (const v of R.visitors) if (v.known && v.prob === PROJECTS[A].myst) v.icon.material = iconTex(PROBLEMS[v.prob].e); }
+  if (S.research.pts >= PROJECTS[A].cost) { S.research.done.push(A); S.research.active = null; S.research.pts = 0; if (PROJECTS[A].dev) { devDone(PROJECTS[A].dev); return; } const nm = PROJECTS[A].myst ? t('p.' + PROJECTS[A].myst) : t('rp.' + A); toast(t('research.complete', { name: nm }), 3500); chat(t('research.title'), t('research.complete', { name: nm }) + ' ' + t('research.idle'), '🔬'); /* the lab then waits for you: say so */ if (PROJECTS[A].myst) for (const v of R.visitors) if (v.known && v.prob === PROJECTS[A].myst) v.icon.material = iconTex(PROBLEMS[v.prob].e); }
 }
 function openResearch() {
   if (S) S.tutRes = true;
