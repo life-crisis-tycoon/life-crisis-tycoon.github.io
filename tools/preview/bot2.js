@@ -2,6 +2,8 @@
 // when each star comes, why runs fail, how often the game interrupts (pop-ups, banners, toasts, tips, voice lines), emergencies, raise requests,
 // staff life events, and whether anyone walks through a wall (a room-to-room step away from any door) or gets stuck.
 // Usage (preview console): const B = await import('./tools/preview/bot2.js'); const r = await B.sim('lagos', { days: 60 });
+const mc = new MessageChannel(), waiters = []; mc.port1.onmessage = () => { const w = waiters.shift(); if (w) w(); };
+const yieldNow = () => new Promise((r) => { waiters.push(r); mc.port2.postMessage(0); });
 export async function sim(city, opt = {}) {
   const d = window.__dbg, maxDays = opt.days || 60; try { d.closeModal(); } catch (e) {}
   d.startNew(city); try { d.closeModal(); } catch (e) {} try { d.closeSheet(); } catch (e) {}
@@ -73,7 +75,7 @@ export async function sim(city, opt = {}) {
   };
   const t0 = performance.now();
   loop: while (S.day <= maxDays && S.stars < 3) {
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 150; i++) {
       d.step(0.1); think += 0.1; if (++auditN % 2 === 0) audit();
       const r = modalTick(); if (r === 'over') break loop;
       if (think > 3) { think = 0; tick(); }
@@ -83,7 +85,7 @@ export async function sim(city, opt = {}) {
     }
     if (S.stars > lastStars) { for (let s = lastStars + 1; s <= S.stars; s++) out.stars.push({ star: s, day: S.day, min: +(T() / 60).toFixed(1) }); E('STAR ' + S.stars); lastStars = S.stars; }
     if (S.day !== dayPrev) { out.days.push({ day: dayPrev, cash: Math.round(S.cash), vibes: Math.round(S.vibes), served: S.served, left: S.left, rooms: S.rooms.length, staff: S.staff.length, stars: S.stars }); dayPrev = S.day; }
-    await new Promise((r) => setTimeout(r, 0));
+    await yieldNow(); // a MessageChannel hop: not throttled like setTimeout when the tab is in the background
   }
   mo.disconnect(); mt.disconnect(); AU.announce = ann;
   const mins = T() / 60;
