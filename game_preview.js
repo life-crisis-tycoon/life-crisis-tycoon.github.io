@@ -4511,7 +4511,7 @@ const revRecent = []; function revPick(list) { const fresh = list.filter((x) => 
 function chat(from, text, icon = '💬', o = {}) {
   if (S && S.mode === 'career' && String(from).startsWith(t('from.review')) && !o.act) text = '<b style="color:#E3A008">' + '★'.repeat(clamp(Math.round(S.vibes / 20), 1, 5)) + '☆'.repeat(5 - clamp(Math.round(S.vibes / 20), 1, 5)) + '</b> ' + text;
   const m = { from, text, day: S.day, icon, fun: !!o.fun }; if (o.act) m.act = o.act;
-  const amb = !o.act && [t('from.review'), t('from.weather'), t('disc.title')].some((f) => String(from).startsWith(f)); // ambience: readable in Messages, not counted
+  const amb = !o.act && [t('from.review'), t('from.weather'), t('disc.title'), '🤳'].some((f) => String(from).startsWith(f)); // ambience: readable in Messages, not counted
   S.chat.unshift(m); S.chat = S.chat.slice(0, 50); if (!m.fun && !amb) S.unread++;
   if (m.fun && $('banner').classList.contains('on')) return; // a joke never covers a real message
   // fewer pop-ups: reviews only go to the chat (their tab shows the count); other news pops up at most every 12 s unless it needs a decision
