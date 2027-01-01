@@ -4789,12 +4789,12 @@ function teamSwitch() { return `<div class="tmAB"><span>${'Layout'}</span><butto
 function bindTeamSwitch() { $('sheet').querySelectorAll('[data-tui]').forEach((b) => b.onclick = () => { teamUI = b.dataset.tui; openStaffList(); }); }
 function needPosts() { // rooms whose job has nobody yet, plus reception and cleaning when nobody does them
   const out = [], seen = new Set();
-  for (const x of Object.values(R.rooms)) { const role = ROOMS[x.type].role; if (!role || ROOMS[x.type].staffOnly && role === 'researcher' && false) continue; if (x.staff.length && !x.staff.some(Boolean) && !seen.has(x.type)) { seen.add(x.type); out.push({ role, room: x.type }); } }
+  for (const x of Object.values(R.rooms)) { const role = ROOMS[x.type].role; if (!role || ROOMS[x.type].staffOnly && role === 'researcher' && false) continue; if (x.staff.length && !x.staff.some(Boolean) && !seen.has(x.type)) { seen.add(x.type); const o = out.find((q) => q.role === role); if (o) o.rooms.push(x.type); else out.push({ role, room: x.type, rooms: [x.type] }); } }
   if (!S.staff.some((s) => s.role === 'host') && unlocked('host')) out.unshift({ role: 'host', room: null });
   if (S.mode === 'career' && S.rooms.length >= 2 && !S.staff.some((s) => s.role === 'maint') && unlocked('maint')) out.push({ role: 'maint', room: null });
   return out;
 }
-function needLabel(n) { return n.room ? t('tm.needRoom', { room: rn(n.room), role: roleN(n.role) }) : t('tm.needRole', { role: roleN(n.role) }); }
+function needLabel(n) { return n.room ? `<b>${roleN(n.role)}</b> · ${n.rooms.map(rn).join(', ')}` : `<b>${roleN(n.role)}</b>`; }
 function candCards(tab) {
   let h = '';
   candidates[tab].forEach((c, i) => {
