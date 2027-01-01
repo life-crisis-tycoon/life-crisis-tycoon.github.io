@@ -31,12 +31,13 @@ export async function sim(city, opt = {}) {
   // ---- walking audit: a step from one room cell to another must pass within ~0.9 m of a door of each room ----
   const last = new Map(); const GW = d.gridDims()[0]; let auditN = 0;
   const audit = () => { const rid = d.gridRid, doors = d.gridDoors; const who = d.R.visitors.map((v) => ['v', v, v.av]).concat(d.R.staff.map((s) => ['s', s, s.av]));
-    for (const [k, o, av] of who) { if (!av || !av.visible) continue; const p = av.position, [i, j] = d.ci(p.x, p.z), n = j * GW + i, r = rid[n] || 0, L = last.get(o);
+    for (const [k, o, av] of who) { if (!av) continue; if (!Number.isFinite(av.position.x) || !Number.isFinite(av.position.z)) { if (!o._nan) { o._nan = 1; const L0 = last.get(o) || {}; out.nan = out.nan || []; if (out.nan.length < 8) out.nan.push({ day: S.day, t: T(), who: k === 'v' ? 'visitor ' + o.state + ' ' + o.prob : 'staff ' + o.data.role + ' mode=' + o.mode + ' at=' + o.at + ' task=' + (o.task && o.task.kind) + ' break=' + !!o.onBreak + ' away=' + (o.data.awayT > 0) + ' prevMode=' + L0.mode, last: [L0.x, L0.z] }); } continue; }
+      if (!av.visible) continue; const p = av.position, [i, j] = d.ci(p.x, p.z), n = j * GW + i, r = rid[n] || 0, L = last.get(o);
       if (L && L.r !== r) { const near = (rr, x, z) => !rr || (doors[rr] && Math.hypot(x - doors[rr].x, z - doors[rr].z) < 0.95); const mx = (p.x + L.x) / 2, mz = (p.z + L.z) / 2, jump = Math.hypot(p.x - L.x, p.z - L.z);
         if (jump < 0.6 && (!near(L.r, mx, mz) || !near(r, mx, mz))) out.cross.push({ day: S.day, who: k === 'v' ? 'visitor ' + (o.prob || '') + ' ' + (o.state || '') : 'staff ' + o.data.role + ' ' + (o.mode || ''), from: L.r ? (S.rooms[L.r - 1] || {}).type : 'hall', to: r ? (S.rooms[r - 1] || {}).type : 'hall', x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }
       const moving = k === 'v' ? /walk|toLine|toShop|exit|toRoom|toDesk/.test(o.state || '') : o.mode === 'walk';
       const st = L && moving && Math.hypot(p.x - L.x, p.z - L.z) < 0.001 ? (L.still || 0) + 1 : 0; if (st === 150) { out.stuck++; if (out.stuck <= 5) out.cross.push({ stuck: true, day: S.day, who: k === 'v' ? 'visitor ' + o.state : 'staff ' + o.data.role + ' ' + o.mode, x: +p.x.toFixed(2), z: +p.z.toFixed(2) }); }
-      last.set(o, { r, x: p.x, z: p.z, still: st }); } };
+      last.set(o, { r, x: p.x, z: p.z, still: st, mode: k === 's' ? o.mode + '/' + o.at : o.state }); } };
   // ---- playing ----
   const place = (type, size) => { d.startPlace({ type, size }); const pr = d.placingR; if (!pr) return false; let ok = false;
     outer: for (const a of [0, Math.PI / 2]) for (let z = 6; z >= -30; z -= 0.5) for (let x = -24; x <= 24; x += 0.5) { pr.x = x; pr.z = z; pr.a = a; if (d.placeValid(pr)) { ok = true; break outer; } }
@@ -89,6 +90,6 @@ export async function sim(city, opt = {}) {
   out.summary = { city, minutes: +mins.toFixed(1), day: S.day, stars: S.stars, starAt: out.stars, fail: out.fail, served: S.served, left: S.left, leftNoRoom, leftOther, vibes: Math.round(S.vibes), cash: Math.round(S.cash), rooms: S.rooms.map((r) => r.type).join(','), staff: S.staff.length,
     perMin: { modal: +(Object.values(cnt.modal).reduce((a, b) => a + b, 0) / mins).toFixed(2), banner: +(cnt.banner / mins).toFixed(2), toast: +(cnt.toast / mins).toFixed(2), voice: +(cnt.voice / mins).toFixed(2), chat: +(cnt.chat / mins).toFixed(2) },
     modals: cnt.modal, chatBy: cnt.chatBy, tips: cnt.tip, emergencies: out.ev.filter((e) => /em:/.test(e[2])).length, emWon: (S.cnt || {}).emwin || 0, raises: out.ev.filter((e) => /raise:/.test(e[2])).length,
-    crossings: out.cross.filter((c) => !c.stuck).length, stuck: out.stuck, realSec: Math.round((performance.now() - t0) / 1000) };
+    crossings: out.cross.filter((c) => !c.stuck).length, crossSample: out.cross.slice(0, 12), nan: out.nan || [], stuck: out.stuck, realSec: Math.round((performance.now() - t0) / 1000) };
   return out.summary;
 }
