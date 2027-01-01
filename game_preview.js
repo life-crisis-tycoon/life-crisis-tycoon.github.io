@@ -452,7 +452,11 @@ function groundTex(kind) {
   if (kind === 'seoul') return canvasTex(256, 256, (g) => { // small interlocking bricks, grey with warm and red ones mixed in
     g.fillStyle = '#9C9690'; g.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 16; row++) for (let i = -1; i < 9; i++) rect(g, i * 32 + (row % 2 ? 16 : 0) + 1, row * 16 + 1, 30, 14, pick(['#C9C4BD', '#C2BCB4', '#D1CCC5', '#BFB2A3', '#B57A66', '#C9C4BD']), 2); }, [24, 24]);
-  if (kind === 'lagos' || kind === 'mumbai') return canvasTex(256, 256, (g) => { // concrete interlocking pavers (I-shape), Lagos with red ones in the pattern
+  if (kind === 'lagos') return canvasTex(256, 256, (g) => { // preview Lagos: calm warm-sand interlocking pavers, a terracotta one only here and there (the red stripes read as a loud checkerboard from above)
+    g.fillStyle = '#A8998A'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = rr() < 0.06 ? '#B9806A' : pick(['#D9CBB6', '#D3C4AE', '#DDD0BC', '#CFBFA8']);
+      rect(g, x, y, 44, 28, c, 5); g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(x + 20, y, 4, 6); g.fillRect(x + 20, y + 22, 4, 6); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 3, y + 2, 38, 3); } speck(g, 500, 0.05); }, [30, 30]);
+  if (kind === 'mumbai') return canvasTex(256, 256, (g) => { // concrete interlocking pavers (I-shape), Lagos with red ones in the pattern
     g.fillStyle = kind === 'lagos' ? '#8E877D' : '#8C877F'; g.fillRect(0, 0, 256, 256);
     const C = kind === 'lagos' ? ['#BDB5A8', '#B5AD9F', '#C4BCAF', '#A65B44'] : ['#BDB8AF', '#B4AFA6', '#C5C0B8', '#ABA59B'];
     for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = row % 4 === 1 && kind === 'lagos' && i % 2 ? C[3] : pick(C.slice(0, 3));
@@ -1215,7 +1219,7 @@ function cityWalker(cb) {
 function buildCityDecor(kind) {
   if (cityScene === kind) { buildShell(kind); buildAnnexLot(kind); return; } cityScene = kind;
   if (world.cityG) scene.remove(world.cityG); const cg = new THREE.Group(); scene.add(cg); world.cityG = cg;
-  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, spNew: true, lonNew: true, roundTrees: LOOK_DAY, day: LOOK_DAY, lgNew: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
+  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, spNew: true, lonNew: true, roundTrees: LOOK_DAY, day: LOOK_DAY, lgNew: true, lgWalk: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
   const GR = CITY_GRADE[kind]; scene.background = new THREE.Color(GR ? GR.sky : res.bg); const L = GR ? GR.light : CITY_LIGHT[kind] || CITY_LIGHT._; // preview: London lit like the reference painting (clear, bright, lavender sky)
   world.ground.material = mat('#FFFFFF', { r: L.wet ? 0.38 : 0.9, map: groundTex(kind) || tileTex(res.ground[0], res.ground[1], [36, 36]), mapK: 'g' + kind });
   canvas.style.filter = GR ? GR.filter : '';

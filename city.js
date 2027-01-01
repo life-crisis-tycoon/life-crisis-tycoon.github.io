@@ -196,6 +196,15 @@ export function buildCity(kind, cg, H, box) {
   strip(xE - 2.2, xE + 2.2, E0, E1, SIDE, GY + 0.02); strip(xE - 1.5, xE + 1.5, E0, E1, ROADC, GY + 0.04);
   for (let x = E0; x < E1; x += 2.4) { strip(x, x + 1.1, zN - 0.06, zN + 0.06, '#F4EFE6', GY + 0.09); strip(x, x + 1.1, zS - 0.06, zS + 0.06, '#F4EFE6', GY + 0.09); }
   for (let z = E0; z < E1; z += 2.4) { strip(xW - 0.06, xW + 0.06, z, z + 1.1, '#F4EFE6', GY + 0.08); strip(xE - 0.06, xE + 0.06, z, z + 1.1, '#F4EFE6', GY + 0.08); }
+  if (H.lgWalk && kind === 'lagos') { // preview Lagos: black-and-yellow painted kerbs along every road, like Lagos streets (one striped texture per edge, a few draw calls)
+    const kt = canvasTex(64, 8, (g) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#1E1E20' : '#F2C230'; g.fillRect(i * 16, 0, 16, 8); } });
+    const kerb = (a, b, c, d, alongX) => { const len = alongX ? b - a : d - c; if (len <= 0.2) return; const t = kt.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 1.6, 1); if (!alongX) { t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; t.repeat.set(1, len / 1.6); t.wrapT = THREE.RepeatWrapping; }
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.16, d - c), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.8, map: t })); m.position.set((a + b) / 2, GY + 0.1, (c + d) / 2); cg.add(m); };
+    const cut = (lo, hi, gaps) => { const out = []; let s0 = lo; for (const [g0, g1] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > s0) out.push([s0, Math.min(g0, hi)]); s0 = Math.max(s0, g1); } if (s0 < hi) out.push([s0, hi]); return out; };
+    const gx = [[xW - 2.2, xW + 2.2], [xE - 2.2, xE + 2.2]], gz = [[zN - 2.2, zN + 2.2], [zS - 2.2, zS + 2.2]];
+    for (const zc of [zN, zS]) for (const e of [-1, 1]) for (const [a, b] of cut(E0, E1, gx)) kerb(a, b, zc + e * 1.58 - 0.08, zc + e * 1.58 + 0.08, true);
+    for (const xc of [xW, xE]) for (const e of [-1, 1]) for (const [c, d] of cut(E0, E1, gz)) kerb(xc + e * 1.58 - 0.08, xc + e * 1.58 + 0.08, c, d, false);
+  }
   reserve(-99, 99, zN - 2.3, zN + 2.3); reserve(-99, 99, zS - 2.3, zS + 2.3); reserve(xW - 2.3, xW + 2.3, -99, 99); reserve(xE - 2.3, xE + 2.3, -99, 99);
   reserve(x0 - 2, x1 + 2, z0 - 2, 13);
 
@@ -732,6 +741,21 @@ export function buildCity(kind, cg, H, box) {
   for (let x = xW + 3; x < xE - 2; x += LGK ? 11 : 5.5) if (free(x - 0.5, x + 0.5, zS + 1.6, zS + 2.4) || true) tree(x, zS - 2.0, RC.trees, 0.8);
   for (let z = zN + 3; z < zS - 2; z += LGK ? 12 : 6) { if (z < 6 || z > 13) { tree(xW + 2.0, z, RC.trees, 0.8); tree(xE - 2.0, z, RC.trees, 0.8); } }
   for (let x = xW + 5.5; x < xE - 2; x += 8) lamp(x, zN + 2.0);
+  if (H.lgWalk && kind === 'lagos') { // preview Lagos: street life on the outer pavements: umbrella stalls, a kiosk, goods on tables
+    const UMB = [['#E9423A', '#F4EFE6'], ['#F2C230', '#2E8B3A'], ['#2F6FC4', '#F4EFE6'], ['#2E8B3A', '#F2C230'], ['#E9785F', '#F4EFE6']];
+    const stall = (x, z, rot) => { const g = grp(x, z, rot, cg); g.position.y = GY; const [u1, u2] = pick(UMB);
+      put(rbox(1.3, 0.08, 0.8, '#A8794E', 0.02), 0, 0.82, 0, g); for (const sx of [-0.55, 0.55]) for (const sz of [-0.32, 0.32]) put(cyl(0.035, 0.035, 0.8, '#6B4E33'), sx, 0.4, sz, g);
+      for (let k = 0; k < 4; k++) put(rbox(0.24, 0.16, 0.24, pick(['#F2C230', '#E9785F', '#7ACB4E', '#F4EFE6', '#C93A2E']), 0.04), -0.45 + k * 0.3, 0.94, (R() - 0.5) * 0.3, g);
+      put(cyl(0.03, 0.03, 2.1, '#3A3A3A'), 0.2, 1.05, 0, g); const top = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.45, 8, 1, true), new THREE.MeshStandardMaterial({ color: u1, roughness: 0.8, side: THREE.DoubleSide })); top.position.set(0.2, 2.15, 0); g.add(top);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.1, 8, 1, true), new THREE.MeshStandardMaterial({ color: u2, roughness: 0.8, side: THREE.DoubleSide })); band.position.set(0.2, 1.95, 0); g.add(band);
+      put(rbox(0.4, 0.45, 0.4, '#3B6FB6', 0.05), -0.9, 0.22, 0.1, g); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); };
+    const kiosk = (x, z, rot) => { const g = grp(x, z, rot, cg); g.position.y = GY; put(rbox(1.6, 1.9, 1.2, '#2E8B3A', 0.06), 0, 0.95, 0, g); put(rbox(1.2, 0.7, 0.05, '#1E1E20', 0.02), 0, 1.25, 0.61, g); put(rbox(1.5, 0.08, 0.35, '#F4EFE6', 0.02), 0, 0.9, 0.75, g); put(rbox(1.8, 0.1, 1.5, '#F2C230', 0.03), 0, 1.95, 0.1, g);
+      for (let k = 0; k < 5; k++) put(rbox(0.16, 0.22, 0.12, pick(['#E9423A', '#F2C230', '#2F6FC4', '#F4EFE6']), 0.03), -0.5 + k * 0.25, 1.05, 0.55, g); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); };
+    let n = 0; const tryAt = (x, z, rot, f) => { const h = 1.1; if (n > 14 || !free(x - h, x + h, z - h, z + h)) return; f(x, z, rot); reserve(x - h, x + h, z - h, z + h); n++; };
+    for (let x = xW + 4; x < xE - 3; x += 7) tryAt(x + R() * 2, zS + 3.4, Math.PI, (R() < 0.2 ? kiosk : stall));
+    for (let z = zN + 5; z < zS - 3; z += 8) { tryAt(xW - 3.4, z + R() * 2, Math.PI / 2, stall); tryAt(xE + 3.4, z + R() * 2, -Math.PI / 2, R() < 0.3 ? kiosk : stall); }
+    for (let x = xW + 7; x < xE - 3; x += 9) tryAt(x + R() * 2, zN - 3.4, 0, stall);
+  }
 
   if (H.lively && kind === 'london') { // greenery in every gap between buildings + boats on the river
     let nT = 0; const maxT = H.low ? 18 : 60;
