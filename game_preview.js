@@ -4783,9 +4783,9 @@ function portrait(st) {
 function refreshCandidates() { for (const r of Object.keys(ROLES)) candidates[r] = [makeCandidate(r), makeCandidate(r), makeCandidate(r)]; }
 function trChip(n) { const x = TRAITS.find((y) => y.n === n); return `<span class="tr ${x.t}">${{ good: '+', bad: '−', fun: '~' }[x.t]} ${trN(n)}</span>`; }
 function stars(n) { return '<span class="stars">' + '★'.repeat(n) + '</span><span style="color:#D5D9E2">' + '★'.repeat(5 - n) + '</span>'; }
-/* Team screen layout test (preview): A = Hire / My team tabs, B = team list + empty posts + big Hire bar. ?team=b in the url picks B. */
-let teamUI = /[?&]team=b/.test(location.search) ? 'b' : 'a', teamView = 'hire';
-function teamSwitch() { return `<div class="tmAB"><span>${'Layout'}</span><button class="${teamUI === 'a' ? 'on' : ''}" data-tui="a">A</button><button class="${teamUI === 'b' ? 'on' : ''}" data-tui="b">B</button></div>`; }
+/* Team screen: two big tabs, Hire first (layout A, chosen over the list + Hire bar) */
+let teamUI = 'a', teamView = 'hire';
+function teamSwitch() { return ''; }
 function bindTeamSwitch() { $('sheet').querySelectorAll('[data-tui]').forEach((b) => b.onclick = () => { teamUI = b.dataset.tui; openStaffList(); }); }
 function needPosts() { // rooms whose job has nobody yet, plus reception and cleaning when nobody does them
   const out = [], seen = new Set();
