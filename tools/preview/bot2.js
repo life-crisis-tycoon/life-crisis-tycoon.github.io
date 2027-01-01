@@ -56,6 +56,7 @@ export async function sim(city, opt = {}) {
     if (!opt.noCleaner && nRole('maint') < 1 + Math.floor(S.rooms.length / 4) && S.cash > B * 0.3) hire('maint');
     for (const r of S.rooms) { const role = ROOMS[r.type].role; if (!role) continue; const need = S.rooms.filter((x) => ROOMS[x.type].role === role).length; if (nRole(role) < need && S.cash > 1500) hire(role); }
     if (!(S.pepCd > 0)) { try { d.pepTalk(); } catch (e) {} }
+    if (!opt.ignoreSick) for (const st of S.staff) if (st.sick && !(st.awayT > 0)) { try { d.epi.sendHome(st); E('send sick home ' + st.role); } catch (e) {} } // what the epidemic pop-up tells the player to do
     if (C.power && !S.gen && S.cash > 1500 + B * 0.5) { S.cash -= 1500; S.gen = true; E('buy generator'); }
     if (C.hot && !S.ac && S.cash > 2000 + B * 0.6) { S.cash -= 2000; S.ac = true; E('buy AC'); }
     // demand: what the people in the building came for
