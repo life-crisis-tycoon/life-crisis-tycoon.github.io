@@ -472,6 +472,14 @@ const cobbleTex = () => canvasTex(256, 256, (g) => { // warm cobbles like the re
     g.fillStyle = cols[Math.floor(rr() * cols.length)]; g.beginPath(); g.roundRect(x, y, w - 3, 22.6, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.roundRect(x + 3, y + 2, w - 10, 6, 3); g.fill(); }
 }, [26, 26]);
+const lagosPlazaTex = (rep) => canvasTex(256, 256, (g) => { // preview Lagos forecourt: warm herringbone pavers with a few terracotta ones
+  let sd = 5; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+  g.fillStyle = '#9E9080'; g.fillRect(0, 0, 256, 256);
+  const cols = ['#E3D5C0', '#DCCDB6', '#E8DCC9', '#D6C6AE'];
+  for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 32) { const c = rr() < 0.08 ? '#C48A72' : cols[Math.floor(rr() * cols.length)];
+    g.fillStyle = c; g.beginPath(); if (((x + y) / 32) % 2 === 0) g.roundRect(x + 1.5, y + 1.5, 61, 29, 3); else g.roundRect(x + 1.5, y + 1.5, 29, 61, 3); g.fill(); }
+  g.fillStyle = 'rgba(255,255,255,0.10)'; for (let k = 0; k < 400; k++) g.fillRect(rr() * 256, rr() * 256, 2, 2);
+}, rep);
 const tileTex = (a, b, rep) => canvasTex(64, 64, (g) => { g.fillStyle = a; g.fillRect(0, 0, 64, 64); g.fillStyle = b; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); }, rep);
 
 // ---------------- people ----------------
@@ -1159,7 +1167,8 @@ function buildShell(c) {
   const own = ownedLots(c), P = plotOf(c), rs = P.main.concat(P.lots.filter((_, i) => own[i]));
   for (const r of rs) { put(rbox(r[1] - r[0] + 0.3, 0.62, r[3] - r[2] + 0.3, '#E9E1D3', 0.06), (r[0] + r[1]) / 2, -0.25, (r[2] + r[3]) / 2, g); floorPlane(r[0], r[1], r[2], r[3], sandMat(r[1] - r[0], r[3] - r[2]), 0.08, g); }
   floorPlane(LOB, 6.5, LOB, 6.5, floorMat(FLOOR_KIND.lobby, 6.5 - LOB, 6.5 - LOB), 0.1, g); // terrazzo lobby (art kit, sheet C #9)
-  const [pa, pb] = plazaX(c), pl = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.5, 6), mat('#FFFFFF', { r: 0.9, map: tileTex('#E4E7EB', '#DADFE4', [Math.round((pb - pa) / 2), 3]), mapK: 'p' + c })); pl.position.set((pa + pb) / 2, -0.17, 9.6); pl.receiveShadow = true; g.add(pl);
+  const [pa, pb] = plazaX(c), pl = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.5, 6), mat('#FFFFFF', { r: 0.9, map: c === 'lagos' ? lagosPlazaTex([Math.round((pb - pa) / 2.4), 2.5]) : tileTex('#E4E7EB', '#DADFE4', [Math.round((pb - pa) / 2), 3]), mapK: 'p' + c })); pl.position.set((pa + pb) / 2, -0.17, 9.6); pl.receiveShadow = true; g.add(pl);
+  if (c === 'lagos') { const bc = mat('#8C8276', { r: 0.9 }); for (const z of [6.66, 12.54]) { const b = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.52, 0.12), bc); b.position.set((pa + pb) / 2, -0.16, z); g.add(b); } for (const x of [pa + 0.06, pb - 0.06]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 6), bc); b.position.set(x, -0.16, 9.6); g.add(b); } } // preview Lagos: the forecourt is paved like the street, framed by a stone band
   if (S && S.garden && S.city === c) gardenBuild(g, pa, pb); else for (let i = WAIT_SPOTS.length - 1; i >= 0; i--) if (WAIT_SPOTS[i].out) WAIT_SPOTS.splice(i, 1);
   for (const h of P.holes || []) { floorPlane(h[0], h[1], h[2], h[3], mat('#8DBF6A', { r: 1 }), 0.09, g); const cx = (h[0] + h[1]) / 2, cz = (h[2] + h[3]) / 2; put(cyl(1.0, 1.1, 0.4, '#C9CED6'), cx, 0.3, cz, g); put(cyl(0.8, 0.8, 0.05, '#7EC8E3', { r: 0.2 }), cx, 0.5, cz, g); for (const [dx, dz] of [[-2.6, -1.8], [2.6, 1.8], [-2.6, 1.8], [2.6, -1.8]]) plant(cx + dx, cz + dz, 1.4, '#C9A06B', g); }
   // boundary walls from a 0.5 grid
