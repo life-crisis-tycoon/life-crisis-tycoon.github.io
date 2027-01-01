@@ -93,6 +93,8 @@ export async function sim(city, opt = {}) {
   out.summary = { city, minutes: +mins.toFixed(1), day: S.day, stars: S.stars, starAt: out.stars, fail: out.fail, served: S.served, left: S.left, leftNoRoom, leftOther, vibes: Math.round(S.vibes), cash: Math.round(S.cash), rooms: S.rooms.map((r) => r.type).join(','), staff: S.staff.length,
     perMin: { modal: +(Object.values(cnt.modal).reduce((a, b) => a + b, 0) / mins).toFixed(2), banner: +(cnt.banner / mins).toFixed(2), toast: +(cnt.toast / mins).toFixed(2), voice: +(cnt.voice / mins).toFixed(2), chat: +(cnt.chat / mins).toFixed(2) },
     modals: cnt.modal, chatBy: cnt.chatBy, tips: cnt.tip, emergencies: out.ev.filter((e) => /em:/.test(e[2])).length, emWon: (S.cnt || {}).emwin || 0, raises: out.ev.filter((e) => /raise:/.test(e[2])).length,
+    next: (() => { const G = d.GOALS[Math.min(2, S.stars)]; if (!G) return null; return G.parts.map(([m, v]) => m + ' ' + (m === 'vibes' ? Math.round(S.vibes) : m === 'succ' ? (S.outc || []).length ? Math.round((S.outc.reduce((a, b) => a + b, 0) / S.outc.length) * 100) : 0 : m === 'value' ? '?' : m === 'helped' ? S.served : m === 'bestday' ? Math.max(S.bestDay || 0, S.dServ || 0) : m === 'nightbest' ? Math.max(S.bestNight || 0, S.nServ || 0) : (S.cnt || {})[m] || 0) + '/' + v).join(', '); })(),
+    hqSample: S.chat.filter((m) => /QG|HQ/.test(m.from)).slice(0, 8).map((m) => String(m.text).replace(/<[^>]+>/g, '').slice(0, 70)),
     crossings: out.cross.filter((c) => !c.stuck).length, crossSample: out.cross.slice(0, 12), nan: out.nan || [], stuck: out.stuck, realSec: Math.round((performance.now() - t0) / 1000) };
   return out.summary;
 }
