@@ -8,7 +8,7 @@ export async function sim(city, opt = {}) {
   const S = d.S; S.tut = -1; d.setSpeed(0);
   const ROOMS = d.ROOMS, P = d.PROBLEMS, C = d.CITIES[city], lvl = C.lvl || 0;
   const out = { city, days: [], ev: [], pop: [], stars: [], cross: [], stuck: 0, fail: null }; window.SIMR = out;
-  const T = () => Math.round(S.t || 0); // game seconds = real seconds at normal speed
+  const T = () => Math.round((S.day - 1) * 90 + (S.t || 0)); // game seconds since the start = real seconds at normal speed (90 s days)
   const E = (x) => out.ev.push([S.day, T(), x]);
   // ---- interruptions ----
   const cnt = { modal: {}, banner: 0, toast: 0, tip: 0, voice: 0, chat: 0, chatBy: {} };
