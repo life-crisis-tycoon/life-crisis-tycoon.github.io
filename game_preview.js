@@ -236,7 +236,7 @@ function centreValue(s) { if (!s || !s.rooms) return 0; let v = 0;
 const succRate = (s) => { const o = s.outc || []; return o.length < 8 ? 0 : Math.round((o.reduce((a, x) => a + x, 0) / o.length) * 100); };
 function outcome(ok) { if (!S) return; (S.outc = S.outc || []).push(ok ? 1 : 0); if (S.outc.length > 40) S.outc.shift(); }
 // a vibes condition has to be HELD: 2 days in a row for the 1st star, 3 days for the others (a dip under the line for more than 10 s restarts the count). Once held it stays ticked.
-const VH_GRACE = 10, vhNeed = (i, days) => (days || (i === 0 ? 2 : 3)) * 90;
+const VH_GRACE = 30, vhNeed = (i, days) => (days || (i === 0 ? 2 : 3)) * 90;
 const holdKey = (i, m) => i + ':' + m;
 const heldOk = (s, i, m) => s.mode !== 'career' || !!(s.holdDone || {})[holdKey(i, m)] || (m === 'vibes' && !!(s.vhDone || {})[i]);
 const vibeHeld = (s, i) => heldOk(s, i, 'vibes');
@@ -2888,7 +2888,8 @@ function makeCandidate(role) {
   const skill = 1 + Math.floor(Math.random() * 5);
   let wage = Math.round((r.wage[0] + (r.wage[1] - r.wage[0]) * (skill - 1) / 4 + Math.random() * 80) / 10) * 10;
   const alt = ALT_ROLES.has(role) && Math.random() < 0.5; if (alt) loadFull(role + '2');
-  return { id: 0, role, alt, name: staffFirst(role, alt) + ' ' + crnd(LAST), skill, wage, traits, str: crnd(strPool(role)) || 'steady', quirk: crnd(QUIRK_KEYS), xp: {},
+  let name = staffFirst(role, alt) + ' ' + crnd(LAST); for (let k = 0; k < 12 && S && (S.staff || []).concat(Object.values(typeof candidates !== 'undefined' ? candidates : {}).flat()).some((o) => o && o.name === name); k++) name = staffFirst(role, alt) + ' ' + crnd(LAST); // no two people with the same full name
+  return { id: 0, role, alt, name, skill, wage, traits, str: crnd(strPool(role)) || 'steady', quirk: crnd(QUIRK_KEYS), xp: {},
     look: { skin: crnd(SKIN), hair: crnd(HAIR.slice(0, 7)), style: crnd(STYLES.filter((s) => s !== 'beanie')), tall: 0.9 + Math.random() * 0.25, wide: 0.9 + Math.random() * 0.25, glasses: Math.random() < 0.35, nose: Math.random() < 0.4 } };
 }
 function staffLook(st) {
@@ -2941,6 +2942,8 @@ function assignStaff() {
 const angW = (a) => ((a % (Math.PI * 2)) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
 function turnTo(av, want, dt, k = 6) { av.rotation.y = angW(av.rotation.y + angW(want - av.rotation.y) * Math.min(1, dt * k)); }
 // who this staff member is serving right now (desk: the visitor checking in; room: the visitor on one of their spots)
+// someone nearly out of energy takes no new client while a break spot is free, so the break can actually happen (busy carers used to run at 5 % all day)
+const needsRest = (rs) => !!(rs.data && rs.data.energy < 0.12 && Object.values(R.rooms).some((r) => ROOMS[r.type].staffOnly && r.spots.some((x) => !x.busy)));
 function patientOf(rs) {
   if (rs.at === 'desk') return R.visitors.find((u) => u.state === 'checkin' && (u.desk || 0) === (rs.desk || 0)) || null;
   return R.visitors.find((u) => u.room === rs.at && u.rspot && u.rspot.st === rs.st && (u.state === 'treat' || u.state === 'toRoom')) || null;
@@ -4144,7 +4147,7 @@ function visitorUpdate(v, dt) {
         if (room.closed) continue;
         if (room.id !== v.target && roomQ(room.id).length) continue;
         if (!v.prio && R.visitors.some((u) => u !== v && u.prio && u.state === 'wait' && u.target === room.id)) continue;
-        const sp = room.spots.find((s) => !s.busy && room.staff[s.st] && room.staff[s.st].mode === 'there');
+        const sp = room.spots.find((s) => !s.busy && room.staff[s.st] && room.staff[s.st].mode === 'there' && !needsRest(room.staff[s.st]));
         if (sp) { sp.busy = v; if (v.spot) v.spot.busy = null; v.spot = null; v.room = room.id; v.target = room.id; v.rspot = sp; setPath(v, findPath(v.av.position, sp)); v.state = 'toRoom'; break; }
       }
       break; }
@@ -4461,7 +4464,7 @@ function researchUpdate(dt) {
   let rate = 0;
   for (const rs of R.staff) if (rs.data.role === 'researcher' && R.rooms[rs.at] && R.rooms[rs.at].type === 'lab' && rs.mode === 'there') rate += (0.5 + rs.data.skill * 0.35 * (strOf(rs.data) === 'sharp' ? 1.25 : 1)) * energyF(rs); // a tired researcher is slower all round (and the staff room's breaks keep them fresh)
   S.research.pts += rate * boost() * dt;
-  if (S.research.pts >= PROJECTS[A].cost) { S.research.done.push(A); S.research.active = null; S.research.pts = 0; if (PROJECTS[A].dev) { devDone(PROJECTS[A].dev); return; } const nm = PROJECTS[A].myst ? t('p.' + PROJECTS[A].myst) : t('rp.' + A); toast(t('research.complete', { name: nm }), 3500); chat(t('research.title'), t('research.complete', { name: nm }), '🔬'); if (PROJECTS[A].myst) for (const v of R.visitors) if (v.known && v.prob === PROJECTS[A].myst) v.icon.material = iconTex(PROBLEMS[v.prob].e); }
+  if (S.research.pts >= PROJECTS[A].cost) { S.research.done.push(A); S.research.active = null; S.research.pts = 0; if (PROJECTS[A].dev) { devDone(PROJECTS[A].dev); return; } const nm = PROJECTS[A].myst ? t('p.' + PROJECTS[A].myst) : t('rp.' + A); toast(t('research.complete', { name: nm }), 3500); chat(t('research.title'), t('research.complete', { name: nm }) + ' ' + t('research.idle'), '🔬'); // the lab then waits for you: say so if (PROJECTS[A].myst) for (const v of R.visitors) if (v.known && v.prob === PROJECTS[A].myst) v.icon.material = iconTex(PROBLEMS[v.prob].e); }
 }
 function openResearch() {
   if (S) S.tutRes = true;
@@ -4743,7 +4746,7 @@ function endPlace(ok) {
     const role = ROOMS[r.type].role;
     toast(t('build.done', { room: rn(r.type) }) + (role ? t('build.needStaff', { role: roleN(role) }) : ''));
     if (role) setTimeout(() => { if (R.rooms[r.id] && !R.rooms[r.id].staff.some(Boolean)) chat(t('from.hq'), t('build.chatNeed', { room: rn(r.type), role: roleN(role) }), '🧑‍💼', { act: { k: 'needStaff', room: r.id, role } }); }, 800);
-    if (S.rooms.length === 2) tip('sizes');
+    if (S.rooms.length === 2 && !(S.tut >= 0)) tip('sizes'); // the tutorial already says it
   }
   rebuildGrid(); assignStaff(); save();
 }
@@ -5126,7 +5129,7 @@ function dayTick(dt) {
     if (S.day === 3 && unlocked('lab') && !hasRoom('lab')) tip('lab');
     plotOf().lots.forEach((_, i) => { if (lotSt(i) === 'pending' && S.day >= lotDay(i)) lotOwned(i); });
     if (S.day >= S.nextInspect) { S.nextInspect = S.day + 7; S.inspectAt = 15 + Math.random() * 30; } // one inspection a week (a failed or warned one gets a re-check sooner, see verdict)
-    if (S.day >= 2 && Math.random() < (cityOf().power ? 0.7 : 0.5)) S.evAt = 10 + Math.random() * 35;
+    if (S.day >= (S.city === 'london' ? 3 : 2) && Math.random() < (cityOf().power ? 0.7 : 0.5)) S.evAt = 10 + Math.random() * 35;
     if (S.day >= 3 && S.staff.length >= 3 && Math.random() < 0.12) S.raiseAt = 20 + Math.random() * 25;
     else if (S.mode === 'career' && S.city !== 'london' && S.day >= 30 && S.staff.length >= 2 && Math.random() < 0.12) S.lifeAt = 15 + Math.random() * 35;
     for (const st of S.staff) if (st.wfh && !WFH_ROLES.includes(st.role)) st.wfh = false;
@@ -5141,7 +5144,7 @@ function dayTick(dt) {
     if (S.mode === 'career' && !S.annexNote && annexRent()) { S.annexNote = 1; chat(t('from.landlord'), t('lot.rentNote', { m: money(annexRent()) }), '🏠'); }
     decorDaily();
     if (S.emAt >= DAY_LEN - 1) S.emAt = Math.max(3, S.emAt - DAY_LEN); // an offer that slipped past midnight comes early the next day
-    if (S.day >= S.nextEm && !S.em && !S.epi && !(S.emAt > 0) && !((S.emBurst || 0) > 0)) { S.nextEm = S.day + 99; emStartBurst(); }
+    if (S.day >= S.nextEm && !(S.tut >= 0) && !S.em && !S.epi && !(S.emAt > 0) && !((S.emBurst || 0) > 0)) { S.nextEm = S.day + 99; emStartBurst(); }
     else if ((S.emBurst || 0) > 0 && !S.em && !(S.emAt > 0)) emNext();
     billWarn();
     if ((S.day - 1) % RENT_EVERY === 0) {
@@ -5495,7 +5498,7 @@ $('crDone').onclick = () => {
 const TUT = [
   { k: 'tut.0', ok: true },
   { k: 'tut.1', target: 'nBuild', inSheet: ['[data-size]:not([disabled])', '[data-room]'], place: true, done: () => S.rooms.length > 0 },
-  { k: 'tut.2', target: 'nStaff', inSheet: ['[data-hire]:not([disabled])', '[data-hr]', '[data-role]'], done: () => Object.values(R.rooms).every((r) => !ROOMS[r.type].role || r.staff.some(Boolean)) },
+  { k: 'tut.2', target: 'nStaff', inSheet: () => { const r = Object.values(R.rooms).find((x) => ROOMS[x.type].role && !x.staff.some(Boolean)), role = r ? ROOMS[r.type].role : ''; return ['[data-hire]:not([disabled])', `[data-hr="${role}"]`, `[data-tab="${role}"]`, '[data-hr]', '[data-role]']; } /* point at the job the new room needs, not the first button */, done: () => Object.values(R.rooms).every((r) => !ROOMS[r.type].role || r.staff.some(Boolean)) },
   { k: 'tut.cl', target: 'nStaff', inSheet: ['[data-tab="maint"].y', '[data-hr="maint"]', '[data-hire]:not([disabled])'], done: () => R.staff.some((r) => r.data.role === 'maint') }, // a cleaner: without one the litter sinks the vibes within days
   { k: 'tut.3b', done: () => !!sel || S.served >= 1 }, // something to do, not just wait: tap a visitor
   { k: 'tut.3c', ok: true, done: () => S.served >= 1 },
@@ -5532,7 +5535,7 @@ function updateTut() {
     if (!modalPaused && inGame && st.target && !tutPre && (sheetPaused || placingR)) {
       el.classList.remove('on'); let te = null;
       if (placingR && st.place) te = $('mvOk');
-      else if (sheetPaused) for (const q of st.inSheet || []) { te = $('sheet').querySelector(q); if (te) break; }
+      else if (sheetPaused) for (const q of (typeof st.inSheet === 'function' ? st.inSheet() : st.inSheet) || []) { te = $('sheet').querySelector(q); if (te) break; }
       const r = te && te.getBoundingClientRect();
       if (r && r.width && r.top > 40 && r.top < innerHeight - 10) placeArrow(ar, r); else ar.style.display = 'none';
       return;
@@ -5596,7 +5599,7 @@ function raiseRequest() {
   const cand = S.staff.filter((s) => s.skill >= 2 && !s.grumpy && (s.raiseDay == null || s.raiseDay < S.day - 5)); if (!cand.length) return;
   const st = crnd(cand), up = Math.round(st.wage * 0.1 / 10) * 10; st.raiseDay = S.day;
   // no pop-up any more: a message with two answers (the game keeps running); left unanswered for 2 days, the request lapses quietly
-  chat(st.name + ' · ' + roleN(st.role), t('raise.title', { name: st.name.split(' ')[0] }) + ' ' + t('raise.p', { m: money(up) }), '💰', { act: { k: 'raise', id: st.id, up, day: S.day } });
+  chat(st.name + ' · ' + roleN(st.role), t('raise.title', { name: st.name.split(' ')[0] }) + ' ' + t('raise.p', { m: money(Math.round(up * WAGE_K)) }), '💰', { act: { k: 'raise', id: st.id, up, day: S.day } });
 }
 function lifeEvent() {
   const cand = S.staff.filter((s) => !(s.awayT > 0) && (s.lifeDay == null || s.lifeDay < S.day - 6)); if (!cand.length) return;
@@ -5797,7 +5800,7 @@ const nowAbs = () => S.day * DAY_LEN + S.t;
 const incOf = (id) => (S.inc || []).find((x) => x.room === id);
 const incSpd = (room) => { const x = incOf(room.id); return x && INC[x.k].spd ? INC[x.k].spd : 1; };
 const expressCost = (x) => { const r = S.rooms.find((q) => q.id === x.room); return Math.round(({ s: 650, m: 950, l: 1400 })[r ? r.size : 'm'] * (x.k === 'ceiling' ? 1.3 : 1)); };
-const incLeft = (x) => { const s2 = Math.max(0, x.end - nowAbs()), d = Math.floor(s2 / DAY_LEN), h = Math.round((s2 % DAY_LEN) / DAY_LEN * 24); return d ? t('inc.leftD', { d, h }) : t('inc.leftH', { h: Math.max(1, h) }); };
+const incLeft = (x) => { if (x.k === 'smash' && !x.rep) return '🔨 ' + t('inc.tapFix'); /* smashed: closed until you pay the repair (its end date is 'never') */ const s2 = Math.max(0, x.end - nowAbs()), d = Math.floor(s2 / DAY_LEN), h = Math.round((s2 % DAY_LEN) / DAY_LEN * 24); return d ? t('inc.leftD', { d, h }) : t('inc.leftH', { h: Math.max(1, h) }); };
 function incStart() {
   if ((S.city || 'london') === 'london' || (S.inc || []).length >= 2) return;
   const pool = S.rooms.filter((r) => !ROOMS[r.type].staffOnly && !incOf(r.id) && R.rooms[r.id]); if (pool.length < 3) return;
@@ -6213,6 +6216,7 @@ function startGame() {
 function startNew(city) {
   const prevC = profile().prevCity, prevS = prevC && prevC !== (city || 'london') ? load(prevC) : null; // veterans can come from the last city played
   RNG = Math.random; S = newState(); S.city = city || 'london'; S.cash = CITIES[S.city].cash + masteryBonus(S.city); S.mPaid = masteryBonus(S.city) / MASTERY; S.perkRent = rentPerk(S.city);
+  if (S.city === 'london') { S.nextEm = 5; S.nextInspect = 4; } // the first city starts calm: no emergency before day 5, no inspection before day 4 (they used to land during the tutorial)
   const host = makeCandidate('host'); host.alt = false; host.skill = 3; host.name = 'Amara Okafor'; host.traits = []; host.str = 'calm'; host.quirk = 'plants'; host.xp = {}; host.wage = 750; host.id = S.nextId++;
   host.look = { skin: SKIN[3], hair: '#1C120C', style: 'curly', tall: 1, wide: 1, glasses: false, nose: false };
   S.staff.push(host);
@@ -6464,10 +6468,10 @@ function mgrArrive() {
 function openMgr() {
   if (!inGame || !R.mgr) return; selectVisitor(null);
   const pc = S.pepCd > 0 ? Math.ceil(S.pepCd) : 0, mc = S.mgrCd > 0 ? Math.ceil(S.mgrCd) : 0;
-  openSheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="${mgrPortrait()}" style="width:58px;height:58px;border-radius:50%;border:3px solid var(--gold-b)"><div><h2 style="margin:0">${mgrN()}</h2><p class="sub" style="margin:0">${t('mg.sub', { g: MGR.pron })}</p></div></div>
+  openSheet(`<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><img src="${mgrPortrait()}" style="width:58px;height:58px;border-radius:50%;border:3px solid var(--gold-b)"><div><h2 style="margin:0">${mgrN()}</h2><p class="sub" style="margin:0">${t('mg.sub2')}</p></div></div>
   <div class="opt w"><div class="oi" style="background:#FFF3C4">📣</div><div class="ot"><b>${t('pep.btn')}</b><div>${t('pep.go')}</div></div><button class="btn g" id="mgPep" ${pc ? 'disabled' : ''}>${pc ? pc + 's' : t('mg.do')}</button></div>
   <div class="opt w"><div class="oi" style="background:#FFE1DC">🎯</div><div class="ot"><b>${t('mg.go')}</b><div>${t('mg.goD')}</div></div><button class="btn g" id="mgGo" ${mc ? 'disabled' : ''}>${mc ? mc + 's' : t('mg.do')}</button></div>
-  <div class="opt w"><div class="oi" style="background:#FFF8E0">🚶</div><div class="ot"><b>${t('mg.auto')}</b><div>${t('mg.autoD')}</div></div><button class="btn ${S.mgrAuto !== false ? 'g' : 'y'}" id="mgAuto">${S.mgrAuto !== false ? t('mg.on') : t('mg.off')}</button></div>`);
+  <div class="opt w"><div class="oi" style="background:#FFF8E0">🚶</div><div class="ot"><b>${t('mg.auto2')}</b><div>${t('mg.autoD2')}</div></div><button class="btn ${S.mgrAuto !== false ? 'g' : 'y'}" id="mgAuto">${S.mgrAuto !== false ? t('mg.on') : t('mg.off')}</button></div>`);
   $('mgPep').onclick = () => { closeSheet(); pepTalk(); };
   $('mgGo').onclick = () => { closeSheet(); startPick('go'); };
   $('mgAuto').onclick = () => { S.mgrAuto = S.mgrAuto === false; save(); openMgr(); };
