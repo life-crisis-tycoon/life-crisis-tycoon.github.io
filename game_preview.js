@@ -679,9 +679,9 @@ const rArea = (r) => (r[1] - r[0]) * (r[3] - r[2]);
 const lotArea = (i, c) => rArea(plotOf(c).lots[i]);
 const mainArea = (c) => plotOf(c).main.reduce((a, r) => a + rArea(r), 0) - (plotOf(c).holes || []).reduce((a, r) => a + rArea(r), 0);
 const lotCost = (i, c) => Math.max(2000, Math.round(lotArea(i, c) * (LAND_M2[c || (S && S.city) || 'london'] || 150) * (i < 2 ? 1 + 0.15 * i : 0.45 + 0.05 * (i - 2)) / 500) * 500); // the 3 big back plots (index 2+) are huge: bulk land, cheaper per m²
-const lotRent = (i, c) => { const C = CITIES[c || (S && S.city) || 'london']; return Math.round(C.rent * BILL_K / mainArea(c) * lotArea(i, c) * ANNEX_RENT_K / 50) * 50; };
+const lotRent = (i, c) => { const C = CITIES[c || (S && S.city) || 'london']; return Math.round(C.rent * BILL_K * (S && S.perkRent && (!c || c === S.city) ? 1 - RENT_PERK : 1) / mainArea(c) * lotArea(i, c) * ANNEX_RENT_K / 50) * 50; };
 const annexRent = () => (S && S.mode === 'career' ? plotOf().lots.reduce((a, _, i) => a + (lotSt(i) === 'owned' ? lotRent(i) : 0), 0) : 0);
-function setRent() { RENT = Math.round(CITIES[S.city || 'london'].rent * BILL_K / 50) * 50 + annexRent(); }
+function setRent() { RENT = Math.round(CITIES[S.city || 'london'].rent * BILL_K * (S.perkRent ? 1 - RENT_PERK : 1) / 50) * 50 + annexRent(); } // 3 stars in the previous city: 10% off the main rent here
 const lotOpen = (i) => i < 2 || lotSt(i - 1) === 'owned'; // the big extra lots open one after another
 const ownedLots = (c) => plotOf(c).lots.map((_, i) => !!(S && (!c || S.city === c) && lotSt(i) === 'owned'));
 function inFloorC(c, own, x, z) { const P = plotOf(c); if ((P.holes || []).some((h) => inR(h, x, z))) return false; if (P.main.some((r) => inR(r, x, z))) return true; return P.lots.some((L, i) => own[i] && inR(L, x, z)); }
@@ -5140,16 +5140,19 @@ function dayTick(dt) {
   }
 }
 // all three goals done: celebrate with the totals, then stay or move on to the next city (its brief shows the new goals)
-// stars 2 and 3 are mastery: each one adds starting cash in the city it opens (the 1st star, the goal, opens it)
-const MASTERY = 2500;
+// stars 2 and 3 are mastery rewards for the city the 1st star (the goal) opens: star 2 = starting cash, star 3 = 10% off rent for that whole city
+const MASTERY = 2500, RENT_PERK = 0.1;
 const nextCity = (c) => Object.keys(CITIES).find((k) => CITIES[k].unlock === c);
-const masteryBonus = (city) => { const u = CITIES[city] && CITIES[city].unlock; if (!u) return 0; let s = 0; try { s = (JSON.parse(localStorage.getItem('ahq_profile') || '{}').stars || {})[u] || 0; } catch (e) {} if (S && S.city === u) s = Math.max(s, S.stars || 0); return Math.max(0, Math.min(3, s) - 1) * MASTERY; };
+const masteryBonus = (city) => { const u = CITIES[city] && CITIES[city].unlock; if (!u) return 0; let s = 0; try { s = (JSON.parse(localStorage.getItem('ahq_profile') || '{}').stars || {})[u] || 0; } catch (e) {} if (S && S.city === u) s = Math.max(s, S.stars || 0); return s >= 2 ? MASTERY : 0; };
+const rentPerk = (city) => { const u = CITIES[city] && CITIES[city].unlock; if (!u) return false; let s = 0; try { s = (JSON.parse(localStorage.getItem('ahq_profile') || '{}').stars || {})[u] || 0; } catch (e) {} if (S && S.city === u) s = Math.max(s, S.stars || 0); return s >= 3; };
 // a mastery star won after the next city was already started: its cash goes into that save (once: mPaid counts what was paid)
-function payMastery() { const nx = nextCity(S.city); if (!nx) return; const want = Math.max(0, Math.min(3, S.stars) - 1); const sv = load(nx); if (!sv || (sv.mPaid || 0) >= want) return;
-  sv.cash += (want - (sv.mPaid || 0)) * MASTERY; sv.mPaid = want; try { localStorage.setItem(saveKey(nx), JSON.stringify(sv)); } catch (e) {} }
+function payMastery() { const nx = nextCity(S.city); if (!nx) return; const sv = load(nx); if (!sv) return; let ch = false;
+  if (S.stars >= 2 && !(sv.mPaid >= 1)) { sv.cash += MASTERY; sv.mPaid = 1; ch = true; }
+  if (S.stars >= 3 && !sv.perkRent) { sv.perkRent = true; ch = true; }
+  if (ch) try { localStorage.setItem(saveKey(nx), JSON.stringify(sv)); } catch (e) {} }
 function cityVictory() {
   const nxt = Object.keys(CITIES).find((k) => CITIES[k].unlock === (S.city || 'london'));
-  modal(`<div style="font-size:46px">⭐⭐⭐</div><h2>${t('win.title', { city: t('city.' + S.city) })}</h2><p>${t('win.p')}</p>${nxt ? `<p style="font-weight:800;color:#B7791F">${t('mst.won', { m: money(MASTERY), city: t('city.' + nxt) })}</p>` : ''}
+  modal(`<div style="font-size:46px">⭐⭐⭐</div><h2>${t('win.title', { city: t('city.' + S.city) })}</h2><p>${t('win.p')}</p>${nxt ? `<p style="font-weight:800;color:#B7791F">${t('mst.won3', { city: t('city.' + nxt) })}</p>` : ''}
     <div class="receipt"><div><span>${t('rc.helped')}</span><span>${S.served}</span></div><div><span>${t('rc.earned')}</span><span>${money(S.earned || 0)}</span></div><div><span>${t('rc.cash')}</span><span>${money(S.cash)}</span></div><div><span>${t('rc.vibes')}</span><span>${Math.round(S.vibes)}%</span></div><div><span>${t('rc.rooms')}</span><span>${S.rooms.length}</span></div><div><span>${t('rc.team')}</span><span>${S.staff.length}</span></div><div><span>${t('rc.days')}</span><span>${S.day}</span></div></div>
     ${nxt ? `<button class="btn g" id="wNext" style="width:100%;margin-top:6px">🌍 ${t('win.next', { city: t('city.' + nxt) })}</button>` : `<p style="font-weight:800">${t('win.last')}</p>`}
     <button class="btn w" id="wStay" style="width:100%;margin-top:8px">${t('win.stay', { city: t('city.' + S.city) })}</button>`);
@@ -6182,7 +6185,7 @@ function startGame() {
 }
 function startNew(city) {
   const prevC = profile().prevCity, prevS = prevC && prevC !== (city || 'london') ? load(prevC) : null; // veterans can come from the last city played
-  RNG = Math.random; S = newState(); S.city = city || 'london'; S.cash = CITIES[S.city].cash + masteryBonus(S.city); S.mPaid = masteryBonus(S.city) / MASTERY;
+  RNG = Math.random; S = newState(); S.city = city || 'london'; S.cash = CITIES[S.city].cash + masteryBonus(S.city); S.mPaid = masteryBonus(S.city) / MASTERY; S.perkRent = rentPerk(S.city);
   const host = makeCandidate('host'); host.alt = false; host.skill = 3; host.name = 'Amara Okafor'; host.traits = []; host.str = 'calm'; host.quirk = 'plants'; host.xp = {}; host.wage = 750; host.id = S.nextId++;
   host.look = { skin: SKIN[3], hair: '#1C120C', style: 'curly', tall: 1, wide: 1, glasses: false, nose: false };
   S.staff.push(host);
@@ -6359,11 +6362,11 @@ function openBrief() {
   GOALS = mkGoals(C.goals);
   const lp = Object.keys(PROBLEMS).filter((k) => PROBLEMS[k].city === mapCity), lv = CITIES[mapCity].lvl || 0, nb = Object.keys(BEH).filter((k) => BEH[k] === lv);
   const li = (e, txt) => `<li><span class="be">${e}</span><span>${txt}</span></li>`;
-  const nx = nextCity(mapCity), goalTag = (i) => (i === 0 ? (nx ? t('mst.goal', { city: t('city.' + nx) }) : t('mst.goalLast')) : nx ? t('mst.bonus', { m: money(MASTERY), city: t('city.' + nx) }) : t('mst.master'));
+  const nx = nextCity(mapCity), goalTag = (i) => (i === 0 ? (nx ? t('mst.goal', { city: t('city.' + nx) }) : t('mst.goalLast')) : !nx ? t('mst.master') : i === 1 ? t('mst.bonus', { m: money(MASTERY), city: t('city.' + nx) }) : t('mst.rent', { city: t('city.' + nx) }));
   const goal = (G, i) => `<div class="bgoal g${i + 1}"><span class="rib">${'★'.repeat(i + 1)}</span><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:800;color:#4A5568;margin:0 0 3px 2px">${goalTag(i)}</div><div class="chips">${G.parts.map(([m, v]) => `<span>${t('gp.' + m, { n: m === 'cash' || m === 'value' ? money(v) : v })}</span>`).join('')}</div></div></div>`; // one ribbon per star level, its conditions as chips
   // one simple read: the local rules (budget and rent first), the goals of this city; plain bullet lists, no boxes
   $('briefBody').innerHTML = `<div><h1 class="f" style="margin:0">${t('city.' + mapCity)}</h1><div style="font-weight:700;color:#2D3748;font-size:14px">${t(C.brief)}</div></div>
-    <div class="lbl">${t('brief.rules')}</div><ul class="blist">${li('💰', `<b>${t('brief.budgetC', { m: money(C.cash + masteryBonus(mapCity)) })}</b>${masteryBonus(mapCity) ? ` <span style="color:#B7791F;font-weight:800">(${t('mst.inc', { m: money(masteryBonus(mapCity)), city: t('city.' + C.unlock) })})</span>` : ''}`)}${li('🏠', `<b>${t('brief.rentC', { m: money(Math.round(C.rent * BILL_K / 50) * 50) })}</b>`)}${C.rules.map(([e, k]) => li(e, t(k))).join('')}</ul>
+    <div class="lbl">${t('brief.rules')}</div><ul class="blist">${li('💰', `<b>${t('brief.budgetC', { m: money(C.cash + masteryBonus(mapCity)) })}</b>${masteryBonus(mapCity) ? ` <span style="color:#B7791F;font-weight:800">(${t('mst.inc', { m: money(masteryBonus(mapCity)), city: t('city.' + C.unlock) })})</span>` : ''}`)}${li('🏠', `<b>${t('brief.rentC', { m: money(Math.round(C.rent * BILL_K * (rentPerk(mapCity) ? 1 - RENT_PERK : 1) / 50) * 50) })}</b>${rentPerk(mapCity) ? ` <span style="color:#B7791F;font-weight:800">(${t('mst.rentInc', { city: t('city.' + C.unlock) })})</span>` : ''}`)}${C.rules.map(([e, k]) => li(e, t(k))).join('')}</ul>
     ${lp.length ? `<div class="lbl">${t('br.probs')}</div><ul class="blist">${lp.map((k) => li(PROBLEMS[k].e, `<b>${t('p.' + k)}</b> → ${ROOMS[PROBLEMS[k].room].e} ${rn(PROBLEMS[k].room)}`)).join('')}</ul>` : ''}
     ${nb.length ? `<div class="lbl">${t('br.new')}</div><ul class="blist">${nb.map((k) => li(BEH_E[k], `<b>${t('bh.' + k)}</b>`)).join('')}</ul>` : ''}
     <div class="lbl">${t('brief.goals')}</div><div class="bgoals">${GOALS.map((G, i) => goal(G, i)).join('')}</div>
