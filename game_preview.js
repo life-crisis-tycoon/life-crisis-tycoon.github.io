@@ -699,12 +699,15 @@ const lotOpen = (i) => i < 2 || lotSt(i - 1) === 'owned'; // the big extra lots 
 const ownedLots = (c) => plotOf(c).lots.map((_, i) => !!(S && (!c || S.city === c) && lotSt(i) === 'owned'));
 // a corner of the land that the bought plots close in on every side (Lagos after its expansions) becomes floor too, instead of an empty walled courtyard nobody can reach
 const ENCL = {};
-function enclosedOf(c, own) { const P = plotOf(c), k = (c || (S && S.city) || 'london') + '|' + own.join(''); if (ENCL[k]) return ENCL[k];
-  const rs = P.main.concat(P.lots.filter((_, i) => own[i])), x0 = Math.min(...rs.map((r) => r[0])), x1 = Math.max(...rs.map((r) => r[1])), z0 = Math.min(...rs.map((r) => r[2])), z1 = Math.max(...rs.map((r) => r[3]));
-  const W = Math.round(x1 - x0), H = Math.round(z1 - z0), fl = new Uint8Array(W * H), out = new Uint8Array(W * H), st = [];
-  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = x0 + i + 0.5, z = z0 + j + 0.5; fl[j * W + i] = rs.some((r) => inR(r, x, z)) || (P.holes || []).some((h) => inR(h, x, z)) ? 1 : 0; if (!fl[j * W + i] && (i === 0 || j === 0 || i === W - 1 || j === H - 1)) { out[j * W + i] = 1; st.push(j * W + i); } }
-  while (st.length) { const q = st.pop(), i = q % W, j = (q - i) / W; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) { if (a < 0 || b < 0 || a >= W || b >= H) continue; const n = b * W + a; if (!fl[n] && !out[n]) { out[n] = 1; st.push(n); } } }
-  const en = new Uint8Array(W * H); let any = false; for (let n = 0; n < W * H; n++) if (!fl[n] && !out[n]) { en[n] = 1; any = true; }
+function enclosedOf(c, own) { const P = plotOf(c), k = (c || (S && S.city) || 'london') + '|' + own.join(''); if (k in ENCL) return ENCL[k];
+  // gaps of the land plan (inside the full plan, in no plot), filled once owned land stands on two opposite sides of them
+  const all = P.main.concat(P.lots), rs = P.main.concat(P.lots.filter((_, i) => own[i])), x0 = Math.min(...all.map((r) => r[0])), x1 = Math.max(...all.map((r) => r[1])), z0 = Math.min(...all.map((r) => r[2])), z1 = Math.max(...all.map((r) => r[3]));
+  const W = Math.round(x1 - x0), H = Math.round(z1 - z0), plan = new Uint8Array(W * H), ownF = new Uint8Array(W * H), out = new Uint8Array(W * H), st = [];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = x0 + i + 0.5, z = z0 + j + 0.5, n = j * W + i; plan[n] = all.some((r) => inR(r, x, z)) || (P.holes || []).some((h) => inR(h, x, z)) ? 1 : 0; ownF[n] = rs.some((r) => inR(r, x, z)) ? 1 : 0; if (!plan[n] && (i === 0 || j === 0 || i === W - 1 || j === H - 1)) { out[n] = 1; st.push(n); } }
+  while (st.length) { const q = st.pop(), i = q % W, j = (q - i) / W; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) { if (a < 0 || b < 0 || a >= W || b >= H) continue; const n = b * W + a; if (!plan[n] && !out[n]) { out[n] = 1; st.push(n); } } }
+  const hit = (i, j, di, dj) => { for (let a = i + di, b = j + dj; a >= 0 && b >= 0 && a < W && b < H; a += di, b += dj) { const n = b * W + a; if (plan[n]) return !!ownF[n]; } return false; };
+  const en = new Uint8Array(W * H); let any = false;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const n = j * W + i; if (plan[n] || out[n]) continue; if ((hit(i, j, 0, 1) && hit(i, j, 0, -1)) || (hit(i, j, 1, 0) && hit(i, j, -1, 0))) { en[n] = 1; any = true; } }
   return (ENCL[k] = any ? { x0, z0, W, H, en } : null); }
 function inFloorC(c, own, x, z) { const P = plotOf(c); if ((P.holes || []).some((h) => inR(h, x, z))) return false; if (P.main.some((r) => inR(r, x, z))) return true; if (P.lots.some((L, i) => own[i] && inR(L, x, z))) return true;
   const E = enclosedOf(c, own); if (!E) return false; const i = Math.floor(x - E.x0), j = Math.floor(z - E.z0); return i >= 0 && j >= 0 && i < E.W && j < E.H && !!E.en[j * E.W + i]; }
