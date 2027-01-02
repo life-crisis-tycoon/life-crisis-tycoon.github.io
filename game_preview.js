@@ -6446,7 +6446,7 @@ function renderMap() {
   }
   for (const [nk, x, y] of LOCKED_PINS) { const b = document.createElement('button'); b.className = 'pin y'; b.style.cssText = `left:${x}%;top:${y}%;font-size:12px`; b.textContent = '🔒 ' + t(nk); b.onclick = () => toast(t('map.soon')); inner.appendChild(b); }
   const C = CITIES[mapCity], s = load(mapCity), st = cityStars(mapCity);
-  $('mapSheet').innerHTML = `<div class="grab"></div><div class="maphead" style="background-image:linear-gradient(90deg,rgba(255,255,255,.88) 0%,rgba(255,255,255,.6) 28%,rgba(255,255,255,0) 50%),url(assets/banners/${mapCity}.webp?v=4)"><div><div class="lbl">${t('map.lvl', { n: C.lvl + 1 })} · ${t(C.region)}</div><h2 class="f" style="margin:0;font-size:30px">${t('city.' + mapCity)}</h2><div class="stars mstars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></div></div>
+  $('mapSheet').innerHTML = `<div class="grab"></div><div class="maphead" style="background-image:linear-gradient(90deg,rgba(255,255,255,.88) 0%,rgba(255,255,255,.6) 28%,rgba(255,255,255,0) 50%),url(assets/banners/${mapCity}.webp?v=5)"><div><div class="lbl">${t('map.lvl', { n: C.lvl + 1 })} · ${t(C.region)}</div><h2 class="f" style="margin:0;font-size:30px">${t('city.' + mapCity)}</h2><div class="stars mstars">${'★'.repeat(st)}${'☆'.repeat(3 - st)}</div></div></div>
     <div style="font-weight:800;font-size:13.5px">📒 ${ct('ui.album')} : ${ct('ui.albumN', { n: profile().album || 0 })}</div>
     <div style="font-weight:700;color:#2D3748;font-size:14.5px">${t(C.desc)}</div>
     <button class="btn g" id="mOpen" style="font-size:20px">${s ? t('map.contC', { city: t('city.' + mapCity) }) : t('map.openC', { city: t('city.' + mapCity) })}</button>`;
@@ -6472,7 +6472,7 @@ function openBrief() {
     ${nb.length ? `<div class="lbl">${t('br.new')}</div><ul class="blist">${nb.map((k) => li(BEH_E[k], `<b>${t('bh.' + k)}</b>`)).join('')}</ul>` : ''}
     <div class="lbl">${t('brief.goals')}</div><div class="bgoals">${GOALS.map((G, i) => goal(G, i)).join('')}</div>
     <div class="bfoot"><button class="btn g" id="bOpen" style="font-size:21px">${t('brief.open')}</button></div>`;
-  { const bi = document.querySelector('#brief .bimg'), img = ['london', 'lagos', 'mumbai', 'seoul', 'saopaulo', 'cairo', 'mexico', 'newyork'].includes(mapCity) ? 'assets/brief/' + mapCity + '.webp?v=4' : null; /* pictures of the current game, one per city */ bi.style.background = img ? `#E9E1D3 url(${img}) 38% 40% / cover no-repeat` : ''; } // a framed shot of the city and its empty lot where we have one, otherwise the live view
+  { const bi = document.querySelector('#brief .bimg'), img = ['london', 'lagos', 'mumbai', 'seoul', 'saopaulo', 'cairo', 'mexico', 'newyork'].includes(mapCity) ? 'assets/brief/' + mapCity + '.webp?v=5' : null; /* pictures of the current game, one per city */ bi.style.background = img ? `#E9E1D3 url(${img}) 38% 40% / cover no-repeat` : ''; } // a framed shot of the city and its empty lot where we have one, otherwise the live view
   $('briefTag').textContent = t(C.tag);
   $('bOpen').onclick = () => { const sv = load(mapCity); if (sv) { RNG = Math.random; S = sv; S.city = S.city || mapCity; startGame(); } else startNew(mapCity); };
   show('brief');
