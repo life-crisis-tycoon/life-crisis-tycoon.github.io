@@ -626,10 +626,11 @@ export function buildCity(kind, cg, H, box) {
   const aoTex = canvasTex(128, 128, (g) => { const gr = g.createRadialGradient(64, 64, 20, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
   const aoMat = new THREE.MeshBasicMaterial({ color: '#3A2A1A', alphaMap: aoTex, transparent: true, opacity: 0.38, depthWrite: false });
   const aoPad = (p, w, d, y = 0.045, op) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), op ? aoMat.clone() : aoMat); if (op) m.material.opacity = op; m.rotation.x = -Math.PI / 2; m.position.y = y; m.renderOrder = 1; p.add(m); return m; };
-  function lgBase(g, t) { const n0 = g.children.length, W = t.w + 1.0, D = t.d + 1.0; const pad = put(rbox(W, 0.08, D, '#4E9640', 0.04), 0, 0.04, 0, g); pad.receiveShadow = true; aoPad(g, W + 1.4, D + 1.4, 0.09, 0.42);
+  function lgBase(g, t) { const n0 = g.children.length, W = t.w + 1.0, D = t.d + 1.0; const pad = put(rbox(W, 0.08, D, '#4E9640', 0.04), 0, 0.04, 0, g); pad.receiveShadow = true; aoPad(g, W + 0.8, D + 0.8, 0.09, 0.26);
     for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (R() < 0.75) { const b = grp(sx * (W / 2 - 0.35), sz * (D / 2 - 0.35), R() * 6, g); const core = put(sph(0.3, '#3F8A3A', { r: 0.9 }), 0, 0.3, 0, b); core.scale.y = 0.8; if (H.glb) H.glb(b, 'lg2_bush', { h: 1.0 + R() * 0.3, keep: (c) => c === core }); }
     g.children.slice(n0).forEach((c) => { c.userData.keepBase = true; }); }
   H.aoPad = aoPad;
+  const ghost = (m, on) => m.traverse((c) => { if (!c.isMesh || !c.material) return; if (!c.userData.m0) { c.userData.m0 = c.material; const gm = c.material.clone(); gm.transparent = true; gm.opacity = 0.2; gm.depthWrite = false; c.userData.mg = gm; } c.material = on ? c.userData.mg : c.userData.m0; c.castShadow = !on; });
   function kitModel(x, z, t, rot) {
     const g = grp(x, z, rot, cg); g.position.y = GY; const ph = put(rbox(t.w * 0.95, t.h * 0.9, t.w * 0.6, t.tint || '#E9DCCB', 0.1), 0, t.h * 0.45, 0, g); // stand-in until the model loads
     // cutaway: a house between the camera and the plot shows its back to the camera (plain wall) and hides the plot, so it steps aside
@@ -644,8 +645,8 @@ export function buildCity(kind, cg, H, box) {
       for (let k = 0; k < 7; k++) { const fx = -W / 2 + 0.6 + R() * (W - 1.2), fz = D / 2 - 0.55 - R() * 0.3; put(sph(0.16, '#4FAE44'), fx, 0.18, fz, yard); put(sph(0.11, FL[k % FL.length]), fx, 0.32, fz, yard); }
       if (W > 3.2) { const b = put(sph(0.7, GR ? '#4A7D3D' : '#5DBB4E'), W * 0.22, 0.6, 0.2, yard); b.scale.y = 0.8; } };
     if (t.n && t.n.startsWith('lg2_')) lgBase(g, t); // preview Lagos: planted verge and soft contact shadow at the foot of each building
-    H.glb(g, t.n || (H.lonNew ? 'lon2_' : 'lon_') + t.k, { h: t.h, rot: Math.PI, ...(t.tint ? { tint: t.tint } : {}), keep: (c) => c === yard || c.userData.keepBase, onModel: (m) => { model = m; m.visible = !g.userData.cut; } });
-    if (t.n && t.n.startsWith('lg2_')) B.push({ o: g, x, z, h: t.h, r: t.w / 2 + 1, clip: (on) => { g.userData.cut = on; if (model) model.visible = !on; } }); // preview Lagos: full height; a building that would hide the clinic steps aside and leaves its garden
+    H.glb(g, t.n || (H.lonNew ? 'lon2_' : 'lon_') + t.k, { h: t.h, rot: Math.PI, ...(t.tint ? { tint: t.tint } : {}), keep: (c) => c === yard || c.userData.keepBase, onModel: (m) => { model = m; if (t.n && t.n.startsWith('lg2_')) { if (g.userData.cut) ghost(m, true); } else m.visible = !g.userData.cut; } });
+    if (t.n && t.n.startsWith('lg2_')) B.push({ o: g, x, z, h: t.h, r: t.w / 2 + 1, clip: (on) => { g.userData.cut = on; if (model) ghost(model, on); } }); // preview Lagos: full height; a building that would hide the clinic turns see-through
     if (!H.lonNew && !t.n) B.push({ o: g, x, z, h: t.h, r: t.w / 2 + 1, clip: (on) => { g.userData.cut = on; if (on && !yard) mkYard(); if (yard) yard.visible = on; if (model) model.visible = !on; g.children.forEach((c) => { if (c !== yard && c !== model) c.visible = !on; }); } }); return g;
   }
   // ---------- preview São Paulo, after the reference painting: dense rows that grow from low shops by the plot to towers at the back,
