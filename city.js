@@ -614,7 +614,7 @@ export function buildCity(kind, cg, H, box) {
   // preview Lagos (lgWalk): four new clean buildings made from the reference picture (teal tower, cream tower, terracotta block, villa with rooftop pergola)
   const LGM2 = { blue: [0.513, 14, 0.504], cream: [0.558, 12.5, 0.518], orange: [0.648, 10, 0.519], house: [0.696, 6.6, 0.5] };
   const LGMIX2 = [['house', 'house', 'orange'], ['orange', 'cream', 'house', 'blue'], ['blue', 'cream', 'orange', 'blue']], LGBACK = [['blue', 'cream', 'orange', 'blue', 'cream'], ['blue', 'cream', 'blue', 'orange'], ['blue', 'cream', 'orange']]; // behind the plot (north, west) the towers stand right by the road; in front (south, east) buildings stay low so they never hide the rooms
-  if (H.lgWalk && kind === 'lagos') lgPick = (row, ax) => { const k = pick((ax === 'z-' || ax === 'x-' ? LGBACK : LGMIX2)[Math.min(row, 2)]), hh = LGM2[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg2_' + k, h: hh, w: LGM2[k][0] * hh + 0.4, d: LGM2[k][2] * hh }; };
+  if (H.lgWalk && kind === 'lagos') lgPick = (row, ax) => { const k = pick(LGBACK[Math.min(row, 2)]), hh = LGM2[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg2_' + k, h: hh, w: LGM2[k][0] * hh + 0.4, d: LGM2[k][2] * hh }; };
   const KITS = { house_pastel: [0.42, 9, 0.48], house_brick: [0.72, 7.5, 0.56], shop_corner: [0.76, 6.5, 0.64], cafe_bakery: [0.70, 7, 0.56], townhouse_tall: [0.60, 11, 0.44], flats_block: [0.64, 14, 0.68] }; // [width/height, height, depth/height]
   const TINTS = ['#FFB7C5', '#B9EBD3', '#FFE79A', '#B9D3FF', '#E2C2FF', '#FFC9A3', '#FFFFFF'];
   Object.assign(KITS, { terrace_red: [0.58, 9, 0.66], georgian_cream: [0.65, 12, 0.53], mews_pastel: [0.98, 6, 0.64], pub_corner: [0.82, 8.5, 0.81], mansion_block: [1.0, 15, 0.62], shop_row: [1.07, 7.5, 0.6] }); // preview London: six more Meshy buildings
@@ -645,6 +645,7 @@ export function buildCity(kind, cg, H, box) {
       if (W > 3.2) { const b = put(sph(0.7, GR ? '#4A7D3D' : '#5DBB4E'), W * 0.22, 0.6, 0.2, yard); b.scale.y = 0.8; } };
     if (t.n && t.n.startsWith('lg2_')) lgBase(g, t); // preview Lagos: planted verge and soft contact shadow at the foot of each building
     H.glb(g, t.n || (H.lonNew ? 'lon2_' : 'lon_') + t.k, { h: t.h, rot: Math.PI, ...(t.tint ? { tint: t.tint } : {}), keep: (c) => c === yard || c.userData.keepBase, onModel: (m) => { model = m; m.visible = !g.userData.cut; } });
+    if (t.n && t.n.startsWith('lg2_')) B.push({ o: g, x, z, h: t.h, r: t.w / 2 + 1, clip: (on) => { g.userData.cut = on; if (model) model.visible = !on; } }); // preview Lagos: full height; a building that would hide the clinic steps aside and leaves its garden
     if (!H.lonNew && !t.n) B.push({ o: g, x, z, h: t.h, r: t.w / 2 + 1, clip: (on) => { g.userData.cut = on; if (on && !yard) mkYard(); if (yard) yard.visible = on; if (model) model.visible = !on; g.children.forEach((c) => { if (c !== yard && c !== model) c.visible = !on; }); } }); return g;
   }
   // ---------- preview São Paulo, after the reference painting: dense rows that grow from low shops by the plot to towers at the back,
