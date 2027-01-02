@@ -453,8 +453,8 @@ function groundTex(kind) {
     g.fillStyle = '#9C9690'; g.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 16; row++) for (let i = -1; i < 9; i++) rect(g, i * 32 + (row % 2 ? 16 : 0) + 1, row * 16 + 1, 30, 14, pick(['#C9C4BD', '#C2BCB4', '#D1CCC5', '#BFB2A3', '#B57A66', '#C9C4BD']), 2); }, [24, 24]);
   if (kind === 'lagos') return canvasTex(256, 256, (g) => { // preview Lagos: calm warm-sand interlocking pavers, a terracotta one only here and there (the red stripes read as a loud checkerboard from above)
-    g.fillStyle = '#A8998A'; g.fillRect(0, 0, 256, 256);
-    for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = rr() < 0.06 ? '#B9806A' : pick(['#D9CBB6', '#D3C4AE', '#DDD0BC', '#CFBFA8']);
+    g.fillStyle = '#C4B6A1'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = pick(['#D9CCB8', '#D6C9B4', '#DBCEBB', '#D4C7B2']);
       rect(g, x, y, 44, 28, c, 5); g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(x + 20, y, 4, 6); g.fillRect(x + 20, y + 22, 4, 6); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 3, y + 2, 38, 3); } speck(g, 500, 0.05); }, [30, 30]);
   if (kind === 'mumbai') return canvasTex(256, 256, (g) => { // concrete interlocking pavers (I-shape), Lagos with red ones in the pattern
     g.fillStyle = kind === 'lagos' ? '#8E877D' : '#8C877F'; g.fillRect(0, 0, 256, 256);
@@ -474,9 +474,9 @@ const cobbleTex = () => canvasTex(256, 256, (g) => { // warm cobbles like the re
 }, [26, 26]);
 const lagosPlazaTex = (rep) => canvasTex(256, 256, (g) => { // preview Lagos forecourt: warm herringbone pavers with a few terracotta ones
   let sd = 5; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  g.fillStyle = '#9E9080'; g.fillRect(0, 0, 256, 256);
-  const cols = ['#E3D5C0', '#DCCDB6', '#E8DCC9', '#D6C6AE'];
-  for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 32) { const c = rr() < 0.08 ? '#C48A72' : cols[Math.floor(rr() * cols.length)];
+  g.fillStyle = '#C9BBA6'; g.fillRect(0, 0, 256, 256);
+  const cols = ['#E2D6C3', '#DFD3BF', '#E5D9C7', '#DDD0BB'];
+  for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 32) { const c = cols[Math.floor(rr() * cols.length)];
     g.fillStyle = c; g.beginPath(); if (((x + y) / 32) % 2 === 0) g.roundRect(x + 1.5, y + 1.5, 61, 29, 3); else g.roundRect(x + 1.5, y + 1.5, 29, 61, 3); g.fill(); }
   g.fillStyle = 'rgba(255,255,255,0.10)'; for (let k = 0; k < 400; k++) g.fillRect(rr() * 256, rr() * 256, 2, 2);
 }, rep);
