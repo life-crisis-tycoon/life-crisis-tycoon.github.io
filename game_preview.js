@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, moveCity } from './city.js?v=lg2'; /* bump to refresh the cached city file */
+import { buildCity, moveCity } from './city.js?v=lg3'; /* bump to refresh the cached city file */
 import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
@@ -1209,7 +1209,7 @@ const CITY_GRADE = {
   saopaulo: { sky: '#B3D2F0', light: { hemi: ['#FFFFFF', '#A89C8A', 0.86], sun: ['#FFF2DC', 3.0], fill: ['#E2ECFF', 0.35] }, filter: 'saturate(1.22) contrast(1.05) brightness(1.03)' },
   mexico: { sky: '#C2C6F5', light: { hemi: ['#FFF8EE', '#A8957C', 0.86], sun: ['#FFE9C6', 3.2], fill: ['#E8EEFF', 0.32] }, filter: 'saturate(1.25) contrast(1.05) brightness(1.03)' },
   seoul: { sky: '#B6D3F7', light: { hemi: ['#F7FAFF', '#A6A196', 0.86], sun: ['#FFF4E4', 2.9], fill: ['#E2EAFF', 0.38] }, filter: 'saturate(1.22) contrast(1.05) brightness(1.04)' },
-  lagos: { sky: '#EBD3AE', light: { hemi: ['#FFF0DA', '#B8936A', 0.8], sun: ['#FFC784', 3.7], fill: ['#FFE6C8', 0.3] }, filter: 'saturate(1.22) contrast(1.07) brightness(1.03) sepia(0.06)' }, // golden hour, warm and saturated like the Lagos reference
+  lagos: { sky: '#EBCB9C', light: { hemi: ['#FFE9CC', '#B88A5A', 0.78], sun: ['#FFB868', 3.9], fill: ['#FFDDB8', 0.32] }, filter: 'saturate(1.3) contrast(1.08) brightness(1.04) sepia(0.13)' }, // golden hour, warm and saturated like the Lagos reference
   mumbai: { sky: '#B0D8F0', light: { hemi: ['#FFF6EA', '#B09C80', 0.84], sun: ['#FFE6C0', 3.2], fill: ['#E6F0FF', 0.3] }, filter: 'saturate(1.24) contrast(1.05) brightness(1.03)' },
   cairo: { sky: '#BCDDF2', light: { hemi: ['#FFF4E2', '#BC9C70', 0.84], sun: ['#FFE2B4', 3.3], fill: ['#FFEEDA', 0.3] }, filter: 'saturate(1.2) contrast(1.05) brightness(1.03)' },
 };

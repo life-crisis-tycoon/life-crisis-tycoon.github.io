@@ -763,9 +763,13 @@ export function buildCity(kind, cg, H, box) {
     for (let x = xW + 9; x < xE - 2; x += 8) lamp(x, zS - 2.0, '#1E1E20');
     for (let x = -40; x < 46; x += 9) for (const zc of [zN - 2.0, zS + 2.0]) if (x < xW - 3 || x > xE + 3 || zc > zS) lamp(x, zc, '#1E1E20');
     const bush = (x, z, s) => { const g = grp(x, z, R() * 6, cg); g.position.y = GY; const pinks = ['#E3358C', '#F05AA6', '#D9287A', '#F27CB8'];
-      for (let k = 0; k < 5; k++) { const a = k * 1.3, r = k ? 0.42 * s : 0; put(sph((0.5 + R() * 0.15) * s, k % 2 ? '#3E8A3E' : '#4C9A46', { r: 0.9 }), Math.cos(a) * r, (0.45 + R() * 0.2) * s, Math.sin(a) * r, g); }
-      for (let k = 0; k < 9; k++) { const a = R() * 6.28, r = (0.3 + R() * 0.45) * s; put(sph((0.16 + R() * 0.1) * s, pick(pinks), { r: 0.8 }), Math.cos(a) * r, (0.55 + R() * 0.5) * s, Math.sin(a) * r, g); } };
-    let nb = 0; const bAt = (x, z, s) => { const h = 0.9 * s; if (nb > 70 || !free(x - h, x + h, z - h, z + h)) return; bush(x, z, s); nb++; };
+      for (let k = 0; k < 5; k++) { const a = k * 1.3, r = k ? 0.5 * s : 0; put(sph((0.6 + R() * 0.18) * s, k % 2 ? '#3E8A3E' : '#4C9A46', { r: 0.9 }), Math.cos(a) * r, (0.45 + R() * 0.2) * s, Math.sin(a) * r, g); }
+      for (let k = 0; k < 12; k++) { const a = R() * 6.28, r = (0.35 + R() * 0.55) * s; put(sph((0.2 + R() * 0.12) * s, pick(pinks), { r: 0.8 }), Math.cos(a) * r, (0.55 + R() * 0.5) * s, Math.sin(a) * r, g); } };
+    let nb = 0; const bAt = (x, z, s) => { const h = 0.9 * s; if (nb > 110 || !free(x - h, x + h, z - h, z + h)) return; bush(x, z, s); reserve(x - h, x + h, z - h, z + h); nb++; };
+    for (let x = -42; x < 48; x += 4.5) for (const z of [zN - 2.0, zS + 2.0]) if ((x < xW - 3 || x > xE + 3 || z > zS) && free(x - 0.4, x + 0.4, z - 0.3, z + 0.3)) tree(x + 2.2, z, 'palm', 0.8); // palms along the outer pavements too
+    // the sandy gaps between buildings become small gardens: grass, a flame tree or palm, flowering bushes
+    let ng = 0; for (let gx = -44; gx < 48 && ng < 46; gx += 3.4) for (let gz = -44; gz < 48 && ng < 46; gz += 3.4) { if (gx > xW - 3 && gx < xE + 3 && gz > zN - 3 && gz < zS + 3) continue; if (!free(gx - 1.5, gx + 1.5, gz - 1.5, gz + 1.5) || R() < 0.35) continue;
+      strip(gx - 1.5, gx + 1.5, gz - 1.5, gz + 1.5, '#6FA04A', GY + 0.035); const r = R(); if (r < 0.45) tree(gx, gz, R() < 0.5 ? 'flame' : 'palm', 0.8 + R() * 0.3); bush(gx + (r < 0.45 ? 0.9 : 0), gz - 0.7, 0.9 + R() * 0.4); if (R() < 0.6) bush(gx - 0.8, gz + 0.8, 0.8 + R() * 0.3); reserve(gx - 1.5, gx + 1.5, gz - 1.5, gz + 1.5); ng++; }
     for (let x = -42; x < 48; x += 3.1) for (const z of [zN - 3.1, zS + 3.1]) bAt(x + R() * 0.8, z + (R() - 0.5) * 0.5, 0.8 + R() * 0.4);
     for (let z = -42; z < 48; z += 3.1) for (const x of [xW - 3.1, xE + 3.1]) bAt(x + (R() - 0.5) * 0.5, z + R() * 0.8, 0.8 + R() * 0.4);
   }
