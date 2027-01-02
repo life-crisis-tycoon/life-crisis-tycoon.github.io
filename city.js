@@ -613,8 +613,8 @@ export function buildCity(kind, cg, H, box) {
   let lgPick = function (row) { const k = pick(LGMIX[Math.min(row, 2)]), hh = LGM[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg_' + k, h: hh, w: LGM[k][0] * hh + 0.4, d: LGM[k][2] * hh }; }
   // preview Lagos (lgWalk): four new clean buildings made from the reference picture (teal tower, cream tower, terracotta block, villa with rooftop pergola)
   const LGM2 = { blue: [0.513, 14, 0.504], cream: [0.558, 12.5, 0.518], orange: [0.648, 10, 0.519], house: [0.696, 6.6, 0.5] };
-  const LGMIX2 = [['house', 'house', 'orange'], ['orange', 'cream', 'house', 'blue'], ['blue', 'cream', 'orange', 'blue']];
-  if (H.lgWalk && kind === 'lagos') lgPick = (row) => { const k = pick(LGMIX2[Math.min(row, 2)]), hh = LGM2[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg2_' + k, h: hh, w: LGM2[k][0] * hh + 0.4, d: LGM2[k][2] * hh }; };
+  const LGMIX2 = [['house', 'house', 'orange'], ['orange', 'cream', 'house', 'blue'], ['blue', 'cream', 'orange', 'blue']], LGBACK = [['blue', 'cream', 'orange', 'blue', 'cream'], ['blue', 'cream', 'blue', 'orange'], ['blue', 'cream', 'orange']]; // behind the plot (north, west) the towers stand right by the road; in front (south, east) buildings stay low so they never hide the rooms
+  if (H.lgWalk && kind === 'lagos') lgPick = (row, ax) => { const k = pick((ax === 'z-' || ax === 'x-' ? LGBACK : LGMIX2)[Math.min(row, 2)]), hh = LGM2[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg2_' + k, h: hh, w: LGM2[k][0] * hh + 0.4, d: LGM2[k][2] * hh }; };
   const KITS = { house_pastel: [0.42, 9, 0.48], house_brick: [0.72, 7.5, 0.56], shop_corner: [0.76, 6.5, 0.64], cafe_bakery: [0.70, 7, 0.56], townhouse_tall: [0.60, 11, 0.44], flats_block: [0.64, 14, 0.68] }; // [width/height, height, depth/height]
   const TINTS = ['#FFB7C5', '#B9EBD3', '#FFE79A', '#B9D3FF', '#E2C2FF', '#FFC9A3', '#FFFFFF'];
   Object.assign(KITS, { terrace_red: [0.58, 9, 0.66], georgian_cream: [0.65, 12, 0.53], mews_pastel: [0.98, 6, 0.64], pub_corner: [0.82, 8.5, 0.81], mansion_block: [1.0, 15, 0.62], shop_row: [1.07, 7.5, 0.6] }); // preview London: six more Meshy buildings
@@ -716,7 +716,7 @@ export function buildCity(kind, cg, H, box) {
       const dd = 5 + R() * 1.5;
       let off = 2.6 + row * 7.5;
       for (let u = depthAxis[0] === 'z' ? ax : az; u < (depthAxis[0] === 'z' ? bx : bz);) {
-        const TIGHT = H.lively && kind === 'london' && row < 2, kt = CK ? pickKit(row) : LGK ? lgPick(row) : null, w = kt ? kt.w : TIGHT ? 3.8 + R() * 2.2 : 3.6 + R() * 3.4; let st = pick(RC.styles); if (TIGHT && st[0] === 'glass') st = RC.styles[2 + Math.floor(R() * 6)]; const h = rowH(Math.min(row, 2)) * (row > 2 ? 0.8 + R() * 0.5 : 1), gap = DENSE ? 0.25 + R() * 0.5 : TIGHT ? 0.05 + R() * 0.2 : 0.8 + R() * 1.4; // lively London: terraces in continuous rows
+        const TIGHT = H.lively && kind === 'london' && row < 2, kt = CK ? pickKit(row) : LGK ? lgPick(row, depthAxis) : null, w = kt ? kt.w : TIGHT ? 3.8 + R() * 2.2 : 3.6 + R() * 3.4; let st = pick(RC.styles); if (TIGHT && st[0] === 'glass') st = RC.styles[2 + Math.floor(R() * 6)]; const h = rowH(Math.min(row, 2)) * (row > 2 ? 0.8 + R() * 0.5 : 1), gap = DENSE ? 0.25 + R() * 0.5 : TIGHT ? 0.05 + R() * 0.2 : 0.8 + R() * 1.4; // lively London: terraces in continuous rows
         let x, z, bw, bd;
         if (depthAxis === 'z-') { x = u + w / 2; z = az - off - dd / 2; bw = w; bd = dd; }
         else if (depthAxis === 'z+') { x = u + w / 2; z = az + off + dd / 2; bw = w; bd = dd; }
