@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, moveCity } from './city.js';
+import { buildCity, moveCity } from './city.js?v=lg15'; /* bump to refresh the cached city file */
 import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
@@ -320,8 +320,10 @@ function closePR() { if (PR_BASE == null) PR_BASE = renderer.getPixelRatio(); co
   if (want != null && Math.abs(renderer.getPixelRatio() - want) > 0.01) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight, false); } }
 function fitSun() { // close up the shadow map covers just what you see, so shadows stay crisp; further out it covers the whole HQ as before
   const sc = sun.shadow.camera, close = view.half < 9;
-  if (close) { const r = Math.ceil(view.half * 1.9 + 3), qx = Math.round(view.tx), qz = Math.round(view.tz); Object.assign(sc, { left: -r, right: r, top: r, bottom: -r }); sun.target.position.set(qx, 0, qz); sun.position.set(qx + 17, 24, qz + 8); } // snapped to whole metres so shadows don't shimmer while panning
-  else { Object.assign(sc, { left: -20, right: 22, top: 20, bottom: -20 }); sun.target.position.set(-1, 0, 2); sun.position.set(16, 24, 10); }
+  const lg = cityScene === 'lagos'; // Lagos: a lower golden-hour sun, longer shadows, and the shadow map reaches the surrounding buildings
+  if (close) { const r = Math.ceil(view.half * 1.9 + 3), qx = Math.round(view.tx), qz = Math.round(view.tz); Object.assign(sc, { left: -r, right: r, top: r, bottom: -r }); sun.target.position.set(qx, 0, qz); sun.position.set(qx + (lg ? 22 : 17), lg ? 17 : 24, qz + (lg ? 12 : 8)); }
+  else if (lg) { Object.assign(sc, { left: -34, right: 36, top: 34, bottom: -34, far: 110 }); sun.target.position.set(-1, 0, 2); sun.position.set(25, 19, 15); } // snapped to whole metres so shadows don't shimmer while panning
+  else { Object.assign(sc, { left: -20, right: 22, top: 20, bottom: -20, far: 80 }); sun.target.position.set(-1, 0, 2); sun.position.set(16, 24, 10); }
   sc.updateProjectionMatrix(); sun.target.updateMatrixWorld();
 }
 function placeCam() {
@@ -375,10 +377,13 @@ function updateCutaway() {
   let reach = 9; try { const bx = plotBox(); for (const x of [bx[0], bx[1]]) for (const z of [bx[2], bx[3] + 6]) reach = Math.max(reach, (x - view.tx) * cx + (z - view.tz) * cz); } catch (e) {}
   reach = Math.max(9, Math.min(reach, view.half / Math.sin(ep) + 2));
   const side = Math.max(18, view.half * innerWidth / innerHeight + 4);
+  let PB = null; try { const bx = plotBox(); PB = [bx[0] - 1.6, bx[1] + 1.2, bx[2], bx[3] + 6.5]; } catch (e) {} // the HQ and its forecourt
   for (const b of world.cityB || []) {
     const dx = b.x - view.tx, dz = b.z - view.tz, along = dx * cx + dz * cz;
     const perp = Math.abs(dx * cz - dz * cx);
-    const occl = along > -b.r && perp < side + b.r && b.h / tan > along - b.r - reach;
+    let occl; if (b.narrow && PB) { occl = false; const L = b.h / tan; for (let k = 0; k <= 6 && !occl; k++) { const t = k / 6, px = b.x - cx * L * t, pz = b.z - cz * L * t; // does the building, seen from the camera, cover the HQ or its plaza?
+        const qx = Math.max(PB[0], Math.min(PB[1], px)), qz = Math.max(PB[2], Math.min(PB[3], pz)); if (Math.hypot(px - qx, pz - qz) < b.r * 0.8) occl = true; } }
+    else occl = along > -b.r && perp < side + b.r && b.h / tan > along - b.r - reach;
     if (b.lm) b.o.visible = !occl; else if (b.clip) { if (b._occ !== occl) { b._occ = occl; b.clip(occl); } } else { const ky = occl ? Math.max(0.06, Math.min(1, 1.6 / b.h)) : 1; b.o.scale.y = ky; if (b.onSquash && b._ky !== ky) { b._ky = ky; b.onSquash(ky); } }
   }
 }
@@ -436,7 +441,11 @@ function groundTex(kind) {
   if (kind === 'seoul') return canvasTex(256, 256, (g) => { // small interlocking bricks, grey with warm and red ones mixed in
     g.fillStyle = '#9C9690'; g.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 16; row++) for (let i = -1; i < 9; i++) rect(g, i * 32 + (row % 2 ? 16 : 0) + 1, row * 16 + 1, 30, 14, pick(['#C9C4BD', '#C2BCB4', '#D1CCC5', '#BFB2A3', '#B57A66', '#C9C4BD']), 2); }, [24, 24]);
-  if (kind === 'lagos' || kind === 'mumbai') return canvasTex(256, 256, (g) => { // concrete interlocking pavers (I-shape), Lagos with red ones in the pattern
+  if (kind === 'lagos') return canvasTex(256, 256, (g) => { // preview Lagos: smooth cream stone slabs, joints barely visible (no brick grid)
+    g.fillStyle = '#DCCBAE'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 2; row++) for (let i = 0; i < 2; i++) rect(g, i * 128 + 1, row * 128 + 1, 126, 126, pick(['#E6D7BD', '#E4D4B9', '#E8DAC1']), 2);
+    speck(g, 300, 0.025); }, [18, 18]);
+  if (kind === 'mumbai') return canvasTex(256, 256, (g) => { // concrete interlocking pavers (I-shape), Lagos with red ones in the pattern
     g.fillStyle = kind === 'lagos' ? '#8E877D' : '#8C877F'; g.fillRect(0, 0, 256, 256);
     const C = kind === 'lagos' ? ['#BDB5A8', '#B5AD9F', '#C4BCAF', '#A65B44'] : ['#BDB8AF', '#B4AFA6', '#C5C0B8', '#ABA59B'];
     for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = row % 4 === 1 && kind === 'lagos' && i % 2 ? C[3] : pick(C.slice(0, 3));
@@ -452,6 +461,10 @@ const cobbleTex = () => canvasTex(256, 256, (g) => { // warm cobbles like the re
     g.fillStyle = cols[Math.floor(rr() * cols.length)]; g.beginPath(); g.roundRect(x, y, w - 3, 22.6, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.roundRect(x + 3, y + 2, w - 10, 6, 3); g.fill(); }
 }, [26, 26]);
+const lagosPlazaTex = (rep) => canvasTex(256, 256, (g) => { // preview Lagos forecourt: smooth light stone slabs, joints barely visible
+  g.fillStyle = '#E2D4BC'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = ['#EEE4D3', '#ECE1CF', '#F0E7D7', '#EBE0CD'][y * 2 + x]; g.beginPath(); g.roundRect(x * 128 + 1, y * 128 + 1, 126, 126, 2); g.fill(); }
+}, rep);
 const tileTex = (a, b, rep) => canvasTex(64, 64, (g) => { g.fillStyle = a; g.fillRect(0, 0, 64, 64); g.fillStyle = b; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); }, rep);
 
 // ---------------- people ----------------
@@ -852,7 +865,7 @@ const GARDEN = { // lawn, hedge greens, flowers, tree model and its stand-in col
   saopaulo: { tree: 'sp_ipe_y', tc: '#F2C230', fl: ['#FFD25E', '#FF6F91', '#FFFFFF', '#FF9F43', '#B57BE8'] },
   mexico: { tree: 'sp_ipe_p', tc: '#9B7FD6', fl: ['#E83E8C', '#FF9F43', '#FFD25E', '#C2185B', '#FFFFFF'] },
   seoul: { tree: 'sp_ipe_p', tc: '#F4A7C3', fl: ['#FF8FC8', '#FF6F91', '#FFFFFF', '#FFD25E', '#E2C2FF'] },
-  lagos: { tree: 'pt_palm', tree2: 'pt_flame', tc: '#4E9E58', fl: ['#E8452E', '#F08A3C', '#F2C14E', '#D9487E', '#FFFFFF'], lush: 1, nat: 1 },
+  lagos: { tree: 'lg2_palm', tree2: 'lg2_tree', tc: '#4E9E58', fl: ['#E8452E', '#F08A3C', '#F2C14E', '#D9487E', '#FFFFFF'], lush: 1, nat: 1 },
   mumbai: { tree: 'sp_palm', tc: '#4E9E58', fl: ['#FF9F43', '#FFD25E', '#FF3B3B', '#E83E8C', '#FFFFFF'], lush: 1 },
   cairo: { tree: 'sp_palm', tc: '#4E9E58', fl: ['#E83E8C', '#C2185B', '#FF9F43', '#FFFFFF', '#FFD25E'], dry: 1 },
 };
@@ -860,7 +873,12 @@ const GARDEN = { // lawn, hedge greens, flowers, tree model and its stand-in col
 // gate, a centrepiece that changes from lot to lot (duck pond, fountain, flower roundel, bandstand), flower beds by the path, groves of
 // mixed trees on the edges, benches and lamps, a low hedge with openings
 const LAWN_BLADES = false;
-const LAWN_NAT = () => GC.lawnNat || (GC.lawnNat = canvasTex(256, 256, (c, W) => { c.fillStyle = '#6F9450'; c.fillRect(0, 0, W, W); let sd = 21; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+const LAWN_K = () => cityScene === 'lagos' ? 'lawnLg' : 'lawnNat';
+const LAWN_LG = () => GC.lawnLg || (GC.lawnLg = canvasTex(256, 256, (c, W) => { // preview Lagos: smooth, bright, even lawn (like the reference picture), faint mowing bands only
+  c.fillStyle = '#4F9A3A'; c.fillRect(0, 0, W, W); c.fillStyle = 'rgba(255,255,220,0.05)'; c.fillRect(0, 0, W, W / 2);
+  let sd = 9; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 24; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, rr() < 0.5 ? 'rgba(60,130,40,0.06)' : 'rgba(150,210,90,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(rr() * W, rr() * W); c.scale(50 + rr() * 60, 50 + rr() * 60); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 6.3); c.fill(); c.restore(); } }, [1, 1]));
+const LAWN_NAT = () => cityScene === 'lagos' ? LAWN_LG() : GC.lawnNat || (GC.lawnNat = canvasTex(256, 256, (c, W) => { c.fillStyle = '#6F9450'; c.fillRect(0, 0, W, W); let sd = 21; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 70; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); const dark = rr() < 0.5; g.addColorStop(0, dark ? 'rgba(70,120,50,0.09)' : 'rgba(170,210,110,0.08)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     c.save(); c.translate(rr() * W, rr() * W); c.scale(20 + rr() * 40, 20 + rr() * 40); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 6.3); c.fill(); c.restore(); }
   for (let i = 0; i < 2500; i++) { c.fillStyle = rr() < 0.5 ? 'rgba(60,110,40,0.18)' : 'rgba(200,235,150,0.16)'; c.fillRect(rr() * W, rr() * W, 1, 2 + rr() * 2); }
@@ -880,7 +898,7 @@ function lotParkLondon(L, i, g) {
   const w = L[1] - L[0], d = L[3] - L[2], cx = (L[0] + L[1]) / 2, cz = (L[2] + L[3]) / 2; let sd = i * 7 + 5; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
   const Y = -0.24, sgn = i % 2 ? -1 : 1;
   put(rbox(w - 0.2, 0.3, d - 0.2, '#8C6B4E', 0.06), cx, -0.4, cz, g);
-  const lm = mat('#FFFFFF', { r: 0.95, map: LAWN_NAT(), mapK: 'lawnNat' }); const lf = floorPlane(L[0] + 0.1, L[1] - 0.1, L[2] + 0.1, L[3] - 0.1, lm, Y, g);
+  const lm = mat('#FFFFFF', { r: 0.95, map: LAWN_NAT(), mapK: LAWN_K() }); const lf = floorPlane(L[0] + 0.1, L[1] - 0.1, L[2] + 0.1, L[3] - 0.1, lm, Y, g);
   { const uv = lf.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 4, uv.getY(k) * d / 4); } // lawn texture at a fixed 4 m scale
   // low hedge with a gate on the street side and a gap on one side
   const gate = [cx - 0.8, cx + 0.8], gapZ = [cz - 0.8 + sgn * d * 0.18, cz + 0.8 + sgn * d * 0.18], HG = ['#3D6E33', '#4A7D3D'], hh = 0.42, ht = 0.42;
@@ -929,14 +947,14 @@ function lotGarden(L, i, g, c = 'london') {
   put(rbox(w - 0.2, 0.3, d - 0.2, '#8C6B4E', 0.06), cx, -0.4, cz, g); // soil edge
   const lm = mat('#FFFFFF', { r: 0.95, map: LAWN_TEX([Math.max(1, w / 3), Math.max(1, d / 3)]), mapK: 'lawn' + i + '|' + w + '|' + d });
   if (GD.dry) { floorPlane(L[0] + 0.1, L[1] - 0.1, L[2] + 0.1, L[3] - 0.1, mat('#E6D3AC', { r: 1 }), -0.24, g); floorPlane(cx - w * 0.3, cx + w * 0.3, cz - d * 0.3, cz + d * 0.05, lm, -0.235, g); } // dry climate: raked gravel garden, a small watered lawn
-  else if (GD.nat) { const lf = floorPlane(L[0] + 0.1, L[1] - 0.1, L[2] + 0.1, L[3] - 0.1, mat('#FFFFFF', { r: 0.95, map: LAWN_NAT(), mapK: 'lawnNat' }), -0.24, g); { const uv = lf.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 4, uv.getY(k) * d / 4); } // natural lawn with living grass (kept off the path and plaza)
+  else if (GD.nat) { const lf = floorPlane(L[0] + 0.1, L[1] - 0.1, L[2] + 0.1, L[3] - 0.1, mat('#FFFFFF', { r: 0.95, map: LAWN_NAT(), mapK: LAWN_K() }), -0.24, g); { const uv = lf.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 4, uv.getY(k) * d / 4); } // natural lawn with living grass (kept off the path and plaza)
     lawnGrass(g, L[0] + 0.7, L[1] - 0.7, L[2] + 0.7, L[3] - 0.7, -0.22, (x, z) => (Math.abs(x - cx) < 1.1 && z > cz) || Math.hypot(x - cx, z - cz) < 1.8 || Math.hypot(x - cx, z - cz + 1.9) < 1.1, i * 97 + 5); }
   else floorPlane(L[0] + 0.1, L[1] - 0.1, L[2] + 0.1, L[3] - 0.1, lm, -0.24, g);
   // hedge border: a rounded clipped box with soft bumps in three greens, gaps for the path
-  const HG = GD.nat ? ['#3D6E33', '#4A7D3D', '#557F45'] : ['#3F9A3A', '#4FAE44', '#5DBB4E'], hy = -0.24, hh = 0.62, ht = 0.5, gate = [cx - 0.9, cx + 0.9];
+  const LGH = c === 'lagos', HG = LGH ? ['#3C8A3A', '#48984A', '#52A04C'] : GD.nat ? ['#3D6E33', '#4A7D3D', '#557F45'] : ['#3F9A3A', '#4FAE44', '#5DBB4E'], hy = -0.24, hh = 0.62, ht = 0.5, gate = [cx - 0.9, cx + 0.9];
   const hedge = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0); if (len < 0.4) return; const ax = x0 === x1 ? 'z' : 'x';
     put(rbox(ax === 'x' ? len : ht, hh, ax === 'x' ? ht : len, HG[0], 0.2), (x0 + x1) / 2, hy + hh / 2, (z0 + z1) / 2, g);
-    for (let t = 0.25; t < len - 0.1; t += 0.42) { const b = sph(0.2 + rr() * 0.06, HG[1 + (rr() < 0.5 ? 0 : 1)], { r: 0.9 }); b.scale.y = 0.75; put(b, ax === 'x' ? x0 + t : x0 + (rr() - 0.5) * 0.1, hy + hh - 0.02, ax === 'x' ? z0 + (rr() - 0.5) * 0.1 : z0 + t, g); } };
+    if (!LGH) for (let t = 0.25; t < len - 0.1; t += 0.42) { const b = sph(0.2 + rr() * 0.06, HG[1 + (rr() < 0.5 ? 0 : 1)], { r: 0.9 }); b.scale.y = 0.75; put(b, ax === 'x' ? x0 + t : x0 + (rr() - 0.5) * 0.1, hy + hh - 0.02, ax === 'x' ? z0 + (rr() - 0.5) * 0.1 : z0 + t, g); } };
   const e = 0.35; hedge(L[0] + e, L[2] + e, L[1] - e, L[2] + e); hedge(L[0] + e, L[2] + e, L[0] + e, L[3] - e); hedge(L[1] - e, L[2] + e, L[1] - e, L[3] - e);
   hedge(L[0] + e, L[3] - e, gate[0], L[3] - e); hedge(gate[1], L[3] - e, L[1] - e, L[3] - e);
   // gravel path from the gate to a little round plaza
@@ -949,12 +967,12 @@ function lotGarden(L, i, g, c = 'london') {
     for (let k = 0; k < 10; k++) { const a = rr() * Math.PI * 2, r = Math.sqrt(rr()) * 0.7; put(sph(0.12, FL[Math.floor(rr() * FL.length)], { r: 0.7 }), Math.cos(a) * r, -0.02, Math.sin(a) * r * 0.8, bd); }
     glbSwap(bd, 'lon_flowerbed', { len: 2.0, y: -0.24 }); }
   // round clipped bushes along the inside of the hedge, every few metres (none at the gate or the corner beds)
-  for (let t = 3.2; t < w - 3; t += 2.6 + rr() * 0.8) { const b = grp(L[0] + t, L[2] + 0.95, rr() * 6, g); put(sph(0.45, '#5DBB4E'), 0, 0.2, 0, b); glbSwap(b, 'lon_bush', { h: 0.85 + rr() * 0.3, y: -0.24 }); }
-  for (let t = 3.2; t < d - 3; t += 2.6 + rr() * 0.8) for (const sx of [L[0] + 0.95, L[1] - 0.95]) { const b = grp(sx, L[2] + t, rr() * 6, g); put(sph(0.45, '#5DBB4E'), 0, 0.2, 0, b); glbSwap(b, 'lon_bush', { h: 0.8 + rr() * 0.35, y: -0.24 }); }
+  for (let t = 3.2; t < w - 3; t += 2.6 + rr() * 0.8) { const b = grp(L[0] + t, L[2] + 0.95, rr() * 6, g); put(sph(0.45, '#5DBB4E'), 0, 0.2, 0, b); glbSwap(b, LGH ? 'lg2_bush' : 'lon_bush', { h: 0.85 + rr() * 0.3, y: -0.24 }); }
+  for (let t = 3.2; t < d - 3; t += 2.6 + rr() * 0.8) for (const sx of [L[0] + 0.95, L[1] - 0.95]) { const b = grp(sx, L[2] + t, rr() * 6, g); put(sph(0.45, '#5DBB4E'), 0, 0.2, 0, b); glbSwap(b, LGH ? 'lg2_bush' : 'lon_bush', { h: 0.8 + rr() * 0.35, y: -0.24 }); }
   // white planters of geraniums either side of the gate
   for (const px of [gate[0] - 0.75, gate[1] + 0.75]) { const p = grp(px, L[3] - 0.95, 0, g); put(rbox(1.0, 0.45, 0.45, '#F4F1EA', 0.05), 0, 0, 0, p); glbSwap(p, 'lon_planter', { len: 1.1, y: -0.24 }); }
   // two trees (tropical cities: palms) and a bench by the plaza
-  const tg = grp(cx + (i % 2 ? -1 : 1) * Math.min(3.2, w / 2 - 1.8), cz - Math.min(2.2, d / 2 - 1.8), 0, g); put(sph(1.2, GD.tc), 0, 2.2, 0, tg); (LOOK_DAY && GD.tree === 'tree') ? roundCrown(tg, 1.0, GD.tc) : glbSwap(tg, GD.tree, { h: GD.tree === 'pt_palm' ? 6.2 : GD.tree === 'sp_palm' ? 5.2 : 4.2, y: -0.24 });
+  const tg = grp(cx + (i % 2 ? -1 : 1) * Math.min(3.2, w / 2 - 1.8), cz - Math.min(2.2, d / 2 - 1.8), 0, g); put(sph(1.2, GD.tc), 0, 2.2, 0, tg); (LOOK_DAY && GD.tree === 'tree') ? roundCrown(tg, 1.0, GD.tc) : glbSwap(tg, GD.tree, { h: GD.tree === 'pt_palm' || GD.tree === 'lg2_palm' ? 6.2 : GD.tree === 'sp_palm' ? 5.2 : 4.2, y: -0.24 });
   if (w >= 6 && d >= 6 && !GD.nat) { const t2 = grp(cx - (i % 2 ? -1 : 1) * Math.min(3.4, w / 2 - 2), cz + Math.min(1.8, d / 2 - 2.4), 0, g); put(sph(1.0, GD.tc), 0, 2, 0, t2); (LOOK_DAY && !GD.tree2 && GD.tree === 'tree') ? roundCrown(t2, 0.9, GD.tc) : glbSwap(t2, GD.tree2 || GD.tree, { h: GD.tree2 ? 4.8 : GD.tree === 'sp_palm' ? 4.6 : 3.6, y: -0.24 }); }
   const bg = grp(cx, cz - 1.9, 0, g); put(rbox(1.5, 0.08, 0.42, '#B5793A', 0.03), 0, 0.2, 0, bg); glbSwap(bg, 'bench', { len: 1.5, y: -0.24 });
 }
@@ -1137,7 +1155,8 @@ function buildShell(c) {
   const own = ownedLots(c), P = plotOf(c), rs = P.main.concat(P.lots.filter((_, i) => own[i]));
   for (const r of rs) { put(rbox(r[1] - r[0] + 0.3, 0.62, r[3] - r[2] + 0.3, '#E9E1D3', 0.06), (r[0] + r[1]) / 2, -0.25, (r[2] + r[3]) / 2, g); floorPlane(r[0], r[1], r[2], r[3], sandMat(r[1] - r[0], r[3] - r[2]), 0.08, g); }
   floorPlane(LOB, 6.5, LOB, 6.5, floorMat(FLOOR_KIND.lobby, 6.5 - LOB, 6.5 - LOB), 0.1, g); // terrazzo lobby (art kit, sheet C #9)
-  const [pa, pb] = plazaX(c), pl = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.5, 6), mat('#FFFFFF', { r: 0.9, map: tileTex('#E4E7EB', '#DADFE4', [Math.round((pb - pa) / 2), 3]), mapK: 'p' + c })); pl.position.set((pa + pb) / 2, -0.17, 9.6); pl.receiveShadow = true; g.add(pl);
+  const [pa, pb] = plazaX(c), pl = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.5, 6), mat('#FFFFFF', { r: 0.9, map: c === 'lagos' ? lagosPlazaTex([Math.round((pb - pa) / 2.4), 2.5]) : tileTex('#E4E7EB', '#DADFE4', [Math.round((pb - pa) / 2), 3]), mapK: 'p' + c })); pl.position.set((pa + pb) / 2, -0.17, 9.6); pl.receiveShadow = true; g.add(pl);
+  if (c === 'lagos') { const bc = mat('#8C8276', { r: 0.9 }); for (const z of [6.66, 12.54]) { const b = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.52, 0.12), bc); b.position.set((pa + pb) / 2, -0.16, z); g.add(b); } for (const x of [pa + 0.06, pb - 0.06]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 6), bc); b.position.set(x, -0.16, 9.6); g.add(b); } } // preview Lagos: the forecourt is paved like the street, framed by a stone band
   if (S && S.garden && S.city === c) gardenBuild(g, pa, pb); else for (let i = WAIT_SPOTS.length - 1; i >= 0; i--) if (WAIT_SPOTS[i].out) WAIT_SPOTS.splice(i, 1);
   for (const h of P.holes || []) { floorPlane(h[0], h[1], h[2], h[3], mat('#8DBF6A', { r: 1 }), 0.09, g); const cx = (h[0] + h[1]) / 2, cz = (h[2] + h[3]) / 2; put(cyl(1.0, 1.1, 0.4, '#C9CED6'), cx, 0.3, cz, g); put(cyl(0.8, 0.8, 0.05, '#7EC8E3', { r: 0.2 }), cx, 0.5, cz, g); for (const [dx, dz] of [[-2.6, -1.8], [2.6, 1.8], [-2.6, 1.8], [2.6, -1.8]]) plant(cx + dx, cz + dz, 1.4, '#C9A06B', g); }
   // boundary walls from a 0.5 grid
@@ -1176,7 +1195,7 @@ const CITY_GRADE = {
   saopaulo: { sky: '#B3D2F0', light: { hemi: ['#FFFFFF', '#A89C8A', 0.86], sun: ['#FFF2DC', 3.0], fill: ['#E2ECFF', 0.35] }, filter: 'saturate(1.22) contrast(1.05) brightness(1.03)' },
   mexico: { sky: '#C2C6F5', light: { hemi: ['#FFF8EE', '#A8957C', 0.86], sun: ['#FFE9C6', 3.2], fill: ['#E8EEFF', 0.32] }, filter: 'saturate(1.25) contrast(1.05) brightness(1.03)' },
   seoul: { sky: '#B6D3F7', light: { hemi: ['#F7FAFF', '#A6A196', 0.86], sun: ['#FFF4E4', 2.9], fill: ['#E2EAFF', 0.38] }, filter: 'saturate(1.22) contrast(1.05) brightness(1.04)' },
-  lagos: { sky: '#A9D6F2', light: { hemi: ['#FFF6E8', '#B09A7C', 0.84], sun: ['#FFE2B4', 3.3], fill: ['#E6F0FF', 0.3] }, filter: 'saturate(1.08) contrast(1.05) brightness(1.02)' },
+  lagos: { sky: '#EBCB9C', light: { hemi: ['#FFE9CC', '#B88A5A', 0.78], sun: ['#FFB868', 3.9], fill: ['#FFDDB8', 0.32] }, filter: 'saturate(1.3) contrast(1.08) brightness(1.04) sepia(0.13)' }, // golden hour, warm and saturated like the Lagos reference
   mumbai: { sky: '#B0D8F0', light: { hemi: ['#FFF6EA', '#B09C80', 0.84], sun: ['#FFE6C0', 3.2], fill: ['#E6F0FF', 0.3] }, filter: 'saturate(1.24) contrast(1.05) brightness(1.03)' },
   cairo: { sky: '#BCDDF2', light: { hemi: ['#FFF4E2', '#BC9C70', 0.84], sun: ['#FFE2B4', 3.3], fill: ['#FFEEDA', 0.3] }, filter: 'saturate(1.2) contrast(1.05) brightness(1.03)' },
 };
@@ -1197,13 +1216,14 @@ function cityWalker(cb) {
 function buildCityDecor(kind) {
   if (cityScene === kind) { buildShell(kind); buildAnnexLot(kind); return; } cityScene = kind;
   if (world.cityG) scene.remove(world.cityG); const cg = new THREE.Group(); scene.add(cg); world.cityG = cg;
-  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, spNew: true, lonNew: true, roundTrees: LOOK_DAY, day: LOOK_DAY, lgNew: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
+  const res = buildCity(kind, cg, { THREE, put, rbox, cyl, sph, grp, mat, canvasTex, low: GFX.low, lively: kind === 'london', cityKit: kind === 'london' && PROPS_ON, grade: true, spNew: true, lonNew: true, roundTrees: LOOK_DAY, day: LOOK_DAY, lgNew: true, lgWalk: true, lgPalm: true, grass: kind === 'london' || kind === 'lagos' ? lawnSkin : null, walker: cityWalker, glb: kind === 'london' || kind === 'saopaulo' || kind === 'lagos' ? (g, n, o) => (INST_NAMES.has(n) ? glbInst : glbSwap)(g, n, o) : null, model: kind === 'london' && PROPS_ON ? propModel : null }, plotBox(kind));
   const GR = CITY_GRADE[kind]; scene.background = new THREE.Color(GR ? GR.sky : res.bg); const L = GR ? GR.light : CITY_LIGHT[kind] || CITY_LIGHT._; // preview: London lit like the reference painting (clear, bright, lavender sky)
   world.ground.material = mat('#FFFFFF', { r: L.wet ? 0.38 : 0.9, map: groundTex(kind) || tileTex(res.ground[0], res.ground[1], [36, 36]), mapK: 'g' + kind });
   canvas.style.filter = GR ? GR.filter : ''; // preview: the toy-like punch of the London reference painting
   { const big = kind === 'saopaulo' && GR, k = big ? 1.9 : 1; world.ground.scale.set(k, 1, k); const mp = world.ground.material.map; if (mp && big) mp.repeat.set(60 * k, 60 * k); } // São Paulo's rows of towers reach further out // preview: the toy-like punch of the London reference painting
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; fill.color.set(L.fill[0]); fill.intensity = L.fill[1];
   if (LOOK_DAY) { hemi.color.set(DAY.hemi[0]); hemi.groundColor.set(DAY.hemi[1]); hemi.intensity = DAY.hemi[2]; sun.color.set(DAY.sun[0]); sun.intensity = DAY.sun[1]; fill.color.set(DAY.fill[0]); fill.intensity = DAY.fill[1]; scene.environmentIntensity = DAY.env; canvas.style.filter = ''; }
+  if (kind === 'lagos') { sun.color.set('#FFE2B6'); sun.intensity *= 1.06; hemi.color.set('#D6E4F7'); hemi.groundColor.set('#C7A27A'); fill.color.set('#DDE8FF'); canvas.style.filter = 'saturate(1.1) contrast(1.04)'; } /* warm sun, cool sky light in the shadows */ // preview Lagos: golden hour over the daylight look
   scene.fog = L.fog ? new THREE.Fog(res.bg, L.fog[0], L.fog[1]) : null;
   if (GFX.batch) { const stop = new Set([...res.buildings.map((b) => b.o), ...res.movers.filter((m) => m.o).map((m) => m.o)]); cg.traverse((o) => { if (o.userData.swap) stop.add(o); }); for (const b of res.buildings) batchNode(b.o); batchNode(cg, stop); }
   world.cityB = res.buildings; world.movers = res.movers; moveCity(world.movers, 0); updateCutaway();
@@ -1403,7 +1423,7 @@ function grassTuftGeo() { if (GC.tuft) return GC.tuft; const pos = [], col = [],
 function lawnSkin(g, x0, x1, z0, z1, y) { // smooth textured turf over a lawn strip (the city's lawns), same 4 m scale as the parks
   x0 -= 0.15; x1 += 0.15; z0 -= 0.15; z1 += 0.15; const w = x1 - x0, d = z1 - z0, pg = new THREE.PlaneGeometry(w, d); pg.rotateX(-Math.PI / 2);
   const uv = pg.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * w / 4, uv.getY(k) * d / 4);
-  const m = new THREE.Mesh(pg, mat('#FFFFFF', { r: 0.95, map: LAWN_NAT(), mapK: 'lawnNat' })); m.position.set((x0 + x1) / 2, y + 0.004, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); }
+  const m = new THREE.Mesh(pg, mat('#FFFFFF', { r: 0.95, map: LAWN_NAT(), mapK: LAWN_K() })); m.position.set((x0 + x1) / 2, y + 0.004, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); }
 function lawnGrass(g, x0, x1, z0, z1, y, avoid, seed) {
   if (!LAWN_BLADES) return; // lawns are smooth textured turf now: cleaner to read, lighter on phones
   const dens = GFX.low || MOBILE ? 8 : 24, n = Math.floor((x1 - x0) * (z1 - z0) * dens); let sd = seed; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
