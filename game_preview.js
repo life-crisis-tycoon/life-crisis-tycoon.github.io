@@ -3122,7 +3122,9 @@ function dressDesk(g, segs) { // move the model's chair and monitor to the stati
 }
 let dressTry = 0;
 function dressDesks() { const ok = dressDesk(world.desk, !!S.desk.segs); (world.desks2 || []).forEach((m) => { m.scale.x = 1; dressDesk(m, false); }); if (!ok && dressTry++ < 40) setTimeout(dressDesks, 500); }
-function QUEUE(i, di = 0) { const D = desks()[di] || S.desk, f = deskF(di); const k = di ? i : Math.min(i, 2); const b = { x: D.x + f.x * (0.95 + k * 0.72), z: D.z + f.z * (0.95 + k * 0.72) }; if (!di && i > 2) b.z += (i - 2) * 0.72; if (i > 0) { b.x += Math.sin(i * 2.7) * 0.16; b.z += Math.cos(i * 1.9) * 0.08; } return b; } // a loose line, not a parade
+function loungeSeats() { const out = []; for (const d of (S && S.decor) || []) if (d.k === 'lounge' && !d.broken) out.push(...SOFA_SEATS(d)); return out; }
+function QUEUE(i, di = 0) { if (!di && i >= 2) { const L = loungeSeats(); if (i < 2 + L.length) { const s = L[i - 2]; return { x: s.x, z: s.z, seat: s }; } i -= L.length; } // waiting lounge: after the two at the desk, the queue waits seated on the lounge sofas
+  const D = desks()[di] || S.desk, f = deskF(di); const k = di ? i : Math.min(i, 2); const b = { x: D.x + f.x * (0.95 + k * 0.72), z: D.z + f.z * (0.95 + k * 0.72) }; if (!di && i > 2) b.z += (i - 2) * 0.72; if (i > 0) { b.x += Math.sin(i * 2.7) * 0.16; b.z += Math.cos(i * 1.9) * 0.08; } return b; } // a loose line, not a parade
 function deskMesh() { const m = world.desk.clone(true); m.traverse((o) => { if (o.isMesh) o.userData.desk = true; }); m.children.forEach((c) => { if (c === world.deskRing || c.geometry && c.geometry.type === 'RingGeometry') c.visible = false; }); scene.add(m); return m; }
 function placeDesk() {
   const D = S.desk; world.desk.position.set(D.x, 0, D.z); world.desk.rotation.y = D.r; world.desk.scale.x = D.segs ? 1.5 : 1;
@@ -4078,10 +4080,10 @@ function visitorUpdate(v, dt) {
   if (v.asleep) { v.sleepT = (v.sleepT || 0) + dt; if (v.sleepT > (v.state === 'queue' ? (DQ(v.desk || 0)[0] === v && deskHost(v.desk || 0, true) ? 5 : 15) : 20) || (R.mgr && Math.hypot(R.mgr.av.position.x - v.av.position.x, R.mgr.av.position.z - v.av.position.z) < 1.6)) wakeUp(v); v.hud.position.copy(v.av.position); return; } // asleep: doesn't move, blocks the line
   const p = v.av.userData.p, walkSpeed = 2.3 * (beh('slowdoom') && DOOM.has(v.prob) && !v.cured ? 0.55 : 1) * (v.state === 'angry' ? 1.6 : 1) * (v.av.userData.p.anim ? 1 : !v.cured && v.look.style2 && v.look.style2.walk === 'WalkTired' ? 0.72 : 1);
   switch (v.state) {
-    case 'toQueue': if (stepWalker(v, dt, walkSpeed)) { v.state = 'queue'; v.av.rotation.y = Math.PI + Math.sin(v.id * 3.1) * 0.45; poseStand(p); posePhone(p); } break;
+    case 'toQueue': if (stepWalker(v, dt, walkSpeed)) { v.state = 'queue'; const qq = QUEUE(Math.max(0, DQ(v.desk || 0).indexOf(v)), v.desk || 0); if (qq.seat) { settle(v, qq.seat); posePhone(p); } else { v.av.rotation.y = Math.PI + Math.sin(v.id * 3.1) * 0.45; poseStand(p); posePhone(p); } } break;
     case 'queue': {
       const di = v.desk || 0, i = DQ(di).indexOf(v); if (i < 0) { joinQueue(v); break; } const q = QUEUE(i, di);
-      if (Math.hypot(v.av.position.x - q.x, v.av.position.z - q.z) > 0.05) { setPath(v, [q]); v.state = 'toQueue'; break; }
+      if (Math.hypot(v.av.position.x - q.x, v.av.position.z - q.z) > (q.seat ? 0.35 : 0.05)) { poseStand(p); setPath(v, q.seat ? findPath(v.av.position, q) : [q]); v.state = 'toQueue'; break; }
       const host = deskHost(di, true);
       if (i === 0 && host) { v.state = 'checkin'; v.prog = 0; v.av.rotation.y = desks()[di].r + Math.PI; poseStand(p); }
       break; }
@@ -5739,7 +5741,7 @@ const SEAT_X = { 2: [-0.3, 0.3], 3: [-0.56, 0, 0.56] };
 const LOUNGE_SEATS = [[-0.95, -0.05, 0.45], [-0.35, -0.38, 0.12], [0.35, -0.38, -0.12], [0.95, -0.05, -0.45]]; // waiting lounge: four places along the curved sofa, facing the coffee table [x, z, turn]
 const SOFA_SEATS = (d) => d.k === 'lounge' ? LOUNGE_SEATS.map(([lx, lz, tr]) => { const r = d.r || 0; return { x: d.x + lx * Math.cos(r) + lz * Math.sin(r), z: d.z - lx * Math.sin(r) + lz * Math.cos(r), rot: r + tr, sit: true, y: 0.02, busy: null, dec: d.id }; }) : (d.k === 'sofa' ? [-0.5, 0.5] : SEAT_X[DECOR[d.k].seats]).map((lx) => ({ x: d.x + lx * Math.cos(d.r || 0) + 0.12 * Math.sin(d.r || 0), z: d.z - lx * Math.sin(d.r || 0) + 0.12 * Math.cos(d.r || 0), rot: d.r || 0, sit: true, y: d.k === 'sofa' ? 0.02 : 0.0, busy: null, dec: d.id, bench: d.k !== 'sofa' }));
 function syncDecorSeats() {
-  const want = new Map((S.decor || []).filter((d) => DECOR[d.k] && DECOR[d.k].seats).map((d) => [d.id, d]));
+  const want = new Map((S.decor || []).filter((d) => DECOR[d.k] && DECOR[d.k].seats && d.k !== 'lounge').map((d) => [d.id, d])); // lounge seats belong to the reception queue
   for (let i = WAIT_SPOTS.length - 1; i >= 0; i--) { const w = WAIT_SPOTS[i]; if (w.dec == null) continue; const d = want.get(w.dec); if (!d || Math.hypot(w.x - d.x, w.z - d.z) > 0.8) { if (w.busy && w.busy.spot === w) w.busy.spot = null; WAIT_SPOTS.splice(i, 1); } }
   for (const d of want.values()) if (!WAIT_SPOTS.some((w) => w.dec === d.id)) WAIT_SPOTS.splice(0, 0, ...SOFA_SEATS(d)); // seats are taken before standing places
 }
