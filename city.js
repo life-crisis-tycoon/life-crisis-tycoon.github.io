@@ -190,7 +190,7 @@ export function buildCity(kind, cg, H, box) {
   // ---------- roads ----------
   let SIDE2 = null; const ROADC = '#4A4F57', SIDE = { london: '#C9CDD2', lagos: '#D6B48C', mumbai: '#D9C9A8', seoul: '#C8CDD6', saopaulo: '#BDB6A8', cairo: '#D8C3A0', mexico: '#CFC4B4', newyork: '#B9BCC2' }[kind] || '#C9CDD2';
   const E0 = -44, E1 = 50;
-  if (H.lgWalk && kind === 'lagos') SIDE2 = '#EADFCC'; // light sandstone pavements
+  if (H.lgWalk && kind === 'lagos') SIDE2 = '#EBDBC0'; // light sandstone pavements
   const SD = SIDE2 || SIDE; strip(E0, E1, zN - 2.2, zN + 2.2, SD); strip(E0, E1, zN - 1.5, zN + 1.5, ROADC, GY + 0.05);
   strip(E0, E1, zS - 2.2, zS + 2.2, SD); strip(E0, E1, zS - 1.5, zS + 1.5, ROADC, GY + 0.05);
   strip(xW - 2.2, xW + 2.2, E0, E1, SD, GY + 0.02); strip(xW - 1.5, xW + 1.5, E0, E1, ROADC, GY + 0.04);

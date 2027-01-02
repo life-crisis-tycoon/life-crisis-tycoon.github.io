@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, moveCity } from './city.js?v=lg3'; /* bump to refresh the cached city file */
+import { buildCity, moveCity } from './city.js?v=lg4'; /* bump to refresh the cached city file */
 import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
@@ -455,8 +455,8 @@ function groundTex(kind) {
     g.fillStyle = '#9C9690'; g.fillRect(0, 0, 256, 256);
     for (let row = 0; row < 16; row++) for (let i = -1; i < 9; i++) rect(g, i * 32 + (row % 2 ? 16 : 0) + 1, row * 16 + 1, 30, 14, pick(['#C9C4BD', '#C2BCB4', '#D1CCC5', '#BFB2A3', '#B57A66', '#C9C4BD']), 2); }, [24, 24]);
   if (kind === 'lagos') return canvasTex(256, 256, (g) => { // preview Lagos: calm warm-sand interlocking pavers, a terracotta one only here and there (the red stripes read as a loud checkerboard from above)
-    g.fillStyle = '#C4B6A1'; g.fillRect(0, 0, 256, 256);
-    for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = pick(['#D9CCB8', '#D6C9B4', '#DBCEBB', '#D4C7B2']);
+    g.fillStyle = '#C7AF8C'; g.fillRect(0, 0, 256, 256);
+    for (let row = 0; row < 8; row++) for (let i = -1; i < 6; i++) { const x = i * 48 + (row % 2 ? 24 : 0) + 2, y = row * 32 + 2, c = pick(['#DCC6A4', '#D8C29F', '#DFCAA9', '#D5BE9B']);
       rect(g, x, y, 44, 28, c, 5); g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(x + 20, y, 4, 6); g.fillRect(x + 20, y + 22, 4, 6); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(x + 3, y + 2, 38, 3); } speck(g, 500, 0.05); }, [30, 30]);
   if (kind === 'mumbai') return canvasTex(256, 256, (g) => { // concrete interlocking pavers (I-shape), Lagos with red ones in the pattern
     g.fillStyle = kind === 'lagos' ? '#8E877D' : '#8C877F'; g.fillRect(0, 0, 256, 256);
@@ -476,8 +476,8 @@ const cobbleTex = () => canvasTex(256, 256, (g) => { // warm cobbles like the re
 }, [26, 26]);
 const lagosPlazaTex = (rep) => canvasTex(256, 256, (g) => { // preview Lagos forecourt: warm herringbone pavers with a few terracotta ones
   let sd = 5; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  g.fillStyle = '#C9BBA6'; g.fillRect(0, 0, 256, 256);
-  const cols = ['#E2D6C3', '#DFD3BF', '#E5D9C7', '#DDD0BB'];
+  g.fillStyle = '#CDB896'; g.fillRect(0, 0, 256, 256);
+  const cols = ['#E8D8BC', '#E4D3B6', '#EADCC2', '#E1CFB0'];
   for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 32) { const c = cols[Math.floor(rr() * cols.length)];
     g.fillStyle = c; g.beginPath(); if (((x + y) / 32) % 2 === 0) g.roundRect(x + 1.5, y + 1.5, 61, 29, 3); else g.roundRect(x + 1.5, y + 1.5, 29, 61, 3); g.fill(); }
   g.fillStyle = 'rgba(255,255,255,0.10)'; for (let k = 0; k < 400; k++) g.fillRect(rr() * 256, rr() * 256, 2, 2);
@@ -1237,6 +1237,7 @@ function buildCityDecor(kind) {
   { const big = kind === 'saopaulo' && GR, k = big ? 1.9 : 1; world.ground.scale.set(k, 1, k); const mp = world.ground.material.map; if (mp && big) mp.repeat.set(60 * k, 60 * k); } // São Paulo's rows of towers reach further out // preview: the toy-like punch of the London reference painting
   hemi.color.set(L.hemi[0]); hemi.groundColor.set(L.hemi[1]); hemi.intensity = L.hemi[2]; sun.color.set(L.sun[0]); sun.intensity = L.sun[1]; fill.color.set(L.fill[0]); fill.intensity = L.fill[1];
   if (LOOK_DAY) { hemi.color.set(DAY.hemi[0]); hemi.groundColor.set(DAY.hemi[1]); hemi.intensity = DAY.hemi[2]; sun.color.set(DAY.sun[0]); sun.intensity = DAY.sun[1]; fill.color.set(DAY.fill[0]); fill.intensity = DAY.fill[1]; scene.environmentIntensity = DAY.env; canvas.style.filter = ''; }
+  if (kind === 'lagos') { sun.color.set('#FFC27A'); sun.intensity *= 1.1; hemi.color.set('#FFE6C2'); hemi.groundColor.set('#B98C5C'); fill.color.set('#FFD6AA'); canvas.style.filter = 'saturate(1.16) contrast(1.05) sepia(0.07)'; } // preview Lagos: golden hour over the daylight look
   scene.fog = L.fog ? new THREE.Fog(res.bg, L.fog[0], L.fog[1]) : null;
   if (GFX.batch) { const stop = new Set([...res.buildings.map((b) => b.o), ...res.movers.filter((m) => m.o).map((m) => m.o)]); cg.traverse((o) => { if (o.userData.swap) stop.add(o); }); for (const b of res.buildings) batchNode(b.o); batchNode(cg, stop); }
   world.cityB = res.buildings; world.movers = res.movers; moveCity(world.movers, 0); updateCutaway(); placeBackdrop(BG_ON && kind === 'london');
