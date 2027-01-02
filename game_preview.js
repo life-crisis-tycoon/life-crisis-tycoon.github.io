@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, moveCity } from './city.js?v=lg13'; /* bump to refresh the cached city file */
+import { buildCity, moveCity } from './city.js?v=lg14'; /* bump to refresh the cached city file */
 import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
@@ -393,10 +393,11 @@ function updateCutaway() {
   let reach = 9; try { const bx = plotBox(); for (const x of [bx[0], bx[1]]) for (const z of [bx[2], bx[3] + 6]) reach = Math.max(reach, (x - view.tx) * cx + (z - view.tz) * cz); } catch (e) {}
   reach = Math.max(9, Math.min(reach, view.half / Math.sin(ep) + 2));
   const side = Math.max(18, view.half * innerWidth / innerHeight + 4);
+  let pw = 12; try { const bx = plotBox(); pw = 2; for (const x of [bx[0], bx[1]]) for (const z of [bx[2], bx[3] + 6]) pw = Math.max(pw, Math.abs((x - view.tx) * cz - (z - view.tz) * cx)); } catch (e) {}
   for (const b of world.cityB || []) {
     const dx = b.x - view.tx, dz = b.z - view.tz, along = dx * cx + dz * cz;
     const perp = Math.abs(dx * cz - dz * cx);
-    const occl = along > -b.r && perp < side + b.r && b.h / tan > along - b.r - reach;
+    const occl = along > -b.r && perp < (b.narrow ? pw : side) + b.r && b.h / tan > along - b.r - reach; // narrow: only buildings actually in front of the HQ
     if (b.lm) b.o.visible = !occl; else if (b.clip) { if (b._occ !== occl) { b._occ = occl; b.clip(occl); } } else { const ky = occl ? Math.max(0.06, Math.min(1, 1.6 / b.h)) : 1; b.o.scale.y = ky; if (b.onSquash && b._ky !== ky) { b._ky = ky; b.onSquash(ky); } }
   }
 }
