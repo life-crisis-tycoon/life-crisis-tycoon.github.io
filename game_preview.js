@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, moveCity } from './city.js?v=lg5'; /* bump to refresh the cached city file */
+import { buildCity, moveCity } from './city.js?v=lg6'; /* bump to refresh the cached city file */
 import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
@@ -893,7 +893,7 @@ const GARDEN = { // lawn, hedge greens, flowers, tree model and its stand-in col
 const LAWN_BLADES = false;
 const LAWN_K = () => cityScene === 'lagos' ? 'lawnLg' : 'lawnNat';
 const LAWN_LG = () => GC.lawnLg || (GC.lawnLg = canvasTex(256, 256, (c, W) => { // preview Lagos: smooth, bright, even lawn (like the reference picture), faint mowing bands only
-  c.fillStyle = '#5FAE3A'; c.fillRect(0, 0, W, W); c.fillStyle = 'rgba(255,255,220,0.07)'; c.fillRect(0, 0, W, W / 2);
+  c.fillStyle = '#5A9F3C'; c.fillRect(0, 0, W, W); c.fillStyle = 'rgba(255,255,220,0.06)'; c.fillRect(0, 0, W, W / 2);
   let sd = 9; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 24; i++) { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, rr() < 0.5 ? 'rgba(60,130,40,0.06)' : 'rgba(150,210,90,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.save(); c.translate(rr() * W, rr() * W); c.scale(50 + rr() * 60, 50 + rr() * 60); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 6.3); c.fill(); c.restore(); } }, [1, 1]));
 const LAWN_NAT = () => cityScene === 'lagos' ? LAWN_LG() : GC.lawnNat || (GC.lawnNat = canvasTex(256, 256, (c, W) => { c.fillStyle = '#6F9450'; c.fillRect(0, 0, W, W); let sd = 21; const rr = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
