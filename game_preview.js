@@ -393,11 +393,13 @@ function updateCutaway() {
   let reach = 9; try { const bx = plotBox(); for (const x of [bx[0], bx[1]]) for (const z of [bx[2], bx[3] + 6]) reach = Math.max(reach, (x - view.tx) * cx + (z - view.tz) * cz); } catch (e) {}
   reach = Math.max(9, Math.min(reach, view.half / Math.sin(ep) + 2));
   const side = Math.max(18, view.half * innerWidth / innerHeight + 4);
-  let pw = 12; try { const bx = plotBox(); pw = 2; for (const x of [bx[0], bx[1]]) for (const z of [bx[2], bx[3] + 6]) pw = Math.max(pw, Math.abs((x - view.tx) * cz - (z - view.tz) * cx)); } catch (e) {}
+  let PB = null; try { const bx = plotBox(); PB = [bx[0] - 1.6, bx[1] + 1.2, bx[2], bx[3] + 6.5]; } catch (e) {} // the HQ and its forecourt
   for (const b of world.cityB || []) {
     const dx = b.x - view.tx, dz = b.z - view.tz, along = dx * cx + dz * cz;
     const perp = Math.abs(dx * cz - dz * cx);
-    const occl = along > -b.r && perp < (b.narrow ? pw : side) + b.r && b.h / tan > along - b.r - reach; // narrow: only buildings actually in front of the HQ
+    let occl; if (b.narrow && PB) { occl = false; const L = b.h / tan; for (let k = 0; k <= 6 && !occl; k++) { const t = k / 6, px = b.x - cx * L * t, pz = b.z - cz * L * t; // does the building, seen from the camera, cover the HQ or its plaza?
+        const qx = Math.max(PB[0], Math.min(PB[1], px)), qz = Math.max(PB[2], Math.min(PB[3], pz)); if (Math.hypot(px - qx, pz - qz) < b.r * 0.8) occl = true; } }
+    else occl = along > -b.r && perp < side + b.r && b.h / tan > along - b.r - reach;
     if (b.lm) b.o.visible = !occl; else if (b.clip) { if (b._occ !== occl) { b._occ = occl; b.clip(occl); } } else { const ky = occl ? Math.max(0.06, Math.min(1, 1.6 / b.h)) : 1; b.o.scale.y = ky; if (b.onSquash && b._ky !== ky) { b._ky = ky; b.onSquash(ky); } }
   }
 }
