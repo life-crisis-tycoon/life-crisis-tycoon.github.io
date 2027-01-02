@@ -188,16 +188,17 @@ export function buildCity(kind, cg, H, box) {
   function water(a, b, c, d, col = '#5FB3C9') { const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.1, d - c), mat(col, { r: 0.2, m: 0.1 })); m.position.set((a + b) / 2, GY - 0.02, (c + d) / 2); cg.add(m); reserve(a, b, c, d); }
 
   // ---------- roads ----------
-  const ROADC = '#4A4F57', SIDE = { london: '#C9CDD2', lagos: '#D6B48C', mumbai: '#D9C9A8', seoul: '#C8CDD6', saopaulo: '#BDB6A8', cairo: '#D8C3A0', mexico: '#CFC4B4', newyork: '#B9BCC2' }[kind] || '#C9CDD2';
+  let SIDE2 = null; const ROADC = '#4A4F57', SIDE = { london: '#C9CDD2', lagos: '#D6B48C', mumbai: '#D9C9A8', seoul: '#C8CDD6', saopaulo: '#BDB6A8', cairo: '#D8C3A0', mexico: '#CFC4B4', newyork: '#B9BCC2' }[kind] || '#C9CDD2';
   const E0 = -44, E1 = 50;
-  strip(E0, E1, zN - 2.2, zN + 2.2, SIDE); strip(E0, E1, zN - 1.5, zN + 1.5, ROADC, GY + 0.05);
-  strip(E0, E1, zS - 2.2, zS + 2.2, SIDE); strip(E0, E1, zS - 1.5, zS + 1.5, ROADC, GY + 0.05);
-  strip(xW - 2.2, xW + 2.2, E0, E1, SIDE, GY + 0.02); strip(xW - 1.5, xW + 1.5, E0, E1, ROADC, GY + 0.04);
-  strip(xE - 2.2, xE + 2.2, E0, E1, SIDE, GY + 0.02); strip(xE - 1.5, xE + 1.5, E0, E1, ROADC, GY + 0.04);
+  if (H.lgWalk && kind === 'lagos') SIDE2 = '#EADFCC'; // light sandstone pavements
+  const SD = SIDE2 || SIDE; strip(E0, E1, zN - 2.2, zN + 2.2, SD); strip(E0, E1, zN - 1.5, zN + 1.5, ROADC, GY + 0.05);
+  strip(E0, E1, zS - 2.2, zS + 2.2, SD); strip(E0, E1, zS - 1.5, zS + 1.5, ROADC, GY + 0.05);
+  strip(xW - 2.2, xW + 2.2, E0, E1, SD, GY + 0.02); strip(xW - 1.5, xW + 1.5, E0, E1, ROADC, GY + 0.04);
+  strip(xE - 2.2, xE + 2.2, E0, E1, SD, GY + 0.02); strip(xE - 1.5, xE + 1.5, E0, E1, ROADC, GY + 0.04);
   for (let x = E0; x < E1; x += 2.4) { strip(x, x + 1.1, zN - 0.06, zN + 0.06, '#F4EFE6', GY + 0.09); strip(x, x + 1.1, zS - 0.06, zS + 0.06, '#F4EFE6', GY + 0.09); }
   for (let z = E0; z < E1; z += 2.4) { strip(xW - 0.06, xW + 0.06, z, z + 1.1, '#F4EFE6', GY + 0.08); strip(xE - 0.06, xE + 0.06, z, z + 1.1, '#F4EFE6', GY + 0.08); }
-  if (H.lgWalk && kind === 'lagos') { // preview Lagos: black-and-yellow painted kerbs along every road, like Lagos streets (one striped texture per edge, a few draw calls)
-    const kt = canvasTex(64, 8, (g) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#1E1E20' : '#F2C230'; g.fillRect(i * 16, 0, 16, 8); } });
+  if (H.lgWalk && kind === 'lagos') { // preview Lagos: light concrete kerbs along every road (one striped texture per edge, a few draw calls)
+    const kt = canvasTex(64, 8, (g) => { for (let i = 0; i < 4; i++) { g.fillStyle = i % 2 ? '#E4DACA' : '#EDE5D8'; g.fillRect(i * 16, 0, 16, 8); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(i * 16, 0, 1, 8); } }); // light concrete kerb stones
     const kerb = (a, b, c, d, alongX) => { const len = alongX ? b - a : d - c; if (len <= 0.2) return; const t = kt.clone(); t.needsUpdate = true; t.wrapS = THREE.RepeatWrapping; t.repeat.set(len / 1.6, 1); if (!alongX) { t.center.set(0.5, 0.5); t.rotation = Math.PI / 2; t.repeat.set(1, len / 1.6); t.wrapT = THREE.RepeatWrapping; }
       const m = new THREE.Mesh(new THREE.BoxGeometry(b - a, 0.16, d - c), new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.8, map: t })); m.position.set((a + b) / 2, GY + 0.1, (c + d) / 2); cg.add(m); };
     const cut = (lo, hi, gaps) => { const out = []; let s0 = lo; for (const [g0, g1] of gaps.sort((p, q) => p[0] - q[0])) { if (g0 > s0) out.push([s0, Math.min(g0, hi)]); s0 = Math.max(s0, g1); } if (s0 < hi) out.push([s0, hi]); return out; };
@@ -231,11 +232,11 @@ export function buildCity(kind, cg, H, box) {
     else if (kindV === 'tuk') { put(rbox(1.1, 0.7, 1.8, '#C93A2E', 0.2), 0, GY + 0.7, 0, g); put(rbox(1.15, 0.12, 1.9, '#1C1C1C', 0.06), 0, GY + 1.75, 0, g); for (const sx of [-0.5, 0.5]) put(cyl(0.04, 0.04, 0.7, '#1C1C1C'), sx, GY + 1.4, -0.6, g); wheels(1.8, 1.0); }
     else if (kindV === 'taxiM') { body(1.6, 0.8, 3.2, '#1C1C1C'); put(rbox(1.5, 0.6, 1.7, '#F7C531', 0.3), 0, GY + 1.45, -0.1, g); wheels(3.2); }
     else if (kindV === 'bus') { const c = { seoul: '#3BB16A', saopaulo: '#E9EEF2', mumbai: '#C8352B', mexico: '#C8352B', newyork: '#2F6FC4' }[kind] || '#E9EEF2'; body(1.9, 2.2, 5.2, c, 0.25); glass(1.95, 0.6, 4.6, 1.7); if (kind === 'saopaulo') put(rbox(1.95, 0.25, 5.22, '#1F74C4', 0.02), 0, GY + 0.75, 0, g); wheels(5.2, 1.7); }
-    else { const c = kindV === 'taxiS' ? '#FF8A3D' : kindV === 'taxiSP' ? '#F4F4F2' : pick(['#E9EEF2', '#2F3A52', '#C93A2E', '#5AB8F0', '#8A9AB0', '#FFFFFF', '#3B4452']); body(1.6, 0.7, 3.4, c); put(rbox(1.45, 0.6, 1.9, c, 0.25), 0, GY + 1.3, -0.1, g); glass(1.47, 0.35, 1.7, 1.35); wheels(3.4); }
+    else { const c = kindV === 'taxiL' ? '#F7C531' : kindV === 'taxiS' ? '#FF8A3D' : kindV === 'taxiSP' ? '#F4F4F2' : pick(['#E9EEF2', '#2F3A52', '#C93A2E', '#5AB8F0', '#8A9AB0', '#FFFFFF', '#3B4452']); body(1.6, 0.7, 3.4, c); put(rbox(1.45, 0.6, 1.9, c, 0.25), 0, GY + 1.3, -0.1, g); glass(1.47, 0.35, 1.7, 1.35); wheels(3.4); }
     g.traverse((m) => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = false; } });
     return g;
   }
-  const VK = { london: ['dd', 'cab', 'cab', 'car', 'dd', 'car'], lagos: ['danfo', 'danfo', 'okada', 'keke', 'car', 'okada', 'danfo'], mumbai: ['taxiM', 'auto', 'auto', 'bus', 'taxiM', 'car', 'auto'], seoul: ['bus', 'taxiS', 'car', 'car', 'bus', 'taxiS'], saopaulo: ['bus', 'taxiSP', 'okada', 'busArt', 'bus', 'taxiSP', 'okada', 'car'], cairo: ['taxiC', 'micro', 'tuk', 'car', 'taxiC', 'micro', 'car'], mexico: ['taxiMx', 'pesero', 'car', 'taxiMx', 'bus', 'car', 'pesero'], newyork: ['nycab', 'nycab', 'bus', 'car', 'nycab', 'car', 'nycab'] }[kind] || ['car', 'car', 'bus'];
+  const VK = { london: ['dd', 'cab', 'cab', 'car', 'dd', 'car'], lagos: H.lgWalk ? ['danfo', 'taxiL', 'danfo', 'car', 'keke', 'taxiL', 'danfo', 'okada', 'car'] : ['danfo', 'danfo', 'okada', 'keke', 'car', 'okada', 'danfo'], mumbai: ['taxiM', 'auto', 'auto', 'bus', 'taxiM', 'car', 'auto'], seoul: ['bus', 'taxiS', 'car', 'car', 'bus', 'taxiS'], saopaulo: ['bus', 'taxiSP', 'okada', 'busArt', 'bus', 'taxiSP', 'okada', 'car'], cairo: ['taxiC', 'micro', 'tuk', 'car', 'taxiC', 'micro', 'car'], mexico: ['taxiMx', 'pesero', 'car', 'taxiMx', 'bus', 'car', 'pesero'], newyork: ['nycab', 'nycab', 'bus', 'car', 'nycab', 'car', 'nycab'] }[kind] || ['car', 'car', 'bus'];
   (H.low ? VK.slice(0, 3) : VK).forEach((k, i) => movers.push({ o: vehicle(k), path: i % 2 ? loop2 : loop, s: i / VK.length + R() * 0.05, sp: (k === 'okada' ? 0.045 : 0.03) * (0.85 + R() * 0.3) }));
 
   // ---------- landmarks ----------
@@ -523,7 +524,7 @@ export function buildCity(kind, cg, H, box) {
       { const sx = xE + 12, sz = zS + 12, g = C(sx, sz, Math.PI); g.position.y = GY; put(rbox(10, 6, 8, '#E8DCC4', 0.1), 0, 3, 0, g); const dm = sph(3.2, '#AFC3C9'); dm.scale.y = 0.9; put(dm, 0, 8.5, 0, g); // St Paul's (modelled; a block stands in until it loads)
         lm(g, sx, sz, 15, 7); reserve(sx - 8, sx + 8, sz - 7, sz + 7); if (H.glb) H.glb(g, 'lm_london/k_stpauls', { len: 15 }); }
       if (H.walker) { const ring = [[xW - 2.6, zN - 2.6], [xE + 2.6, zN - 2.6], [xE + 2.6, zS + 2.6], [xW - 2.6, zS + 2.6]], rev = ring.slice().reverse();
-        for (let i = 0; i < (H.low ? 1 : 3); i++) H.walker((o) => { cg.add(o); movers.push({ o, path: i % 2 ? rev : ring, s: i / 3 + R() * 0.1, sp: 0.034 + R() * 0.006, y: GY + 0.02 }); }); } // a few passers-by on the outer pavement
+        for (let i = 0, nW = H.lgWalk && kind === 'lagos' ? (H.low ? 3 : 9) : (H.low ? 1 : 3); i < nW; i++) H.walker((o) => { cg.add(o); movers.push({ o, path: i % 2 ? rev : ring, s: i / 9 + R() * 0.1, sp: 0.034 + R() * 0.006, y: GY + 0.02 }); }); } // a few passers-by on the outer pavement
     }
     { const g = C(cx + 3, zS + 2.05, Math.PI); g.position.y = GY; for (const x of [-1.1, 1.1]) put(cyl(0.05, 0.05, 2.2, '#4C7774'), x, 1.1, 0, g); put(rbox(2.4, 0.08, 1.0, '#CFE9F2', 0.03), 0, 2.25, 0, g); if (H.glb) H.glb(g, 'busstop', { len: 2.4 }); }
   } else if (kind === 'lagos') {
@@ -738,8 +739,9 @@ export function buildCity(kind, cg, H, box) {
         else kitModel(x, z, kt, rot);
         reserve(x - hx, x + hx, z - hz, z + hz); break; } } }
   // street trees & lamps along the inner sidewalks
-  for (let x = xW + 3; x < xE - 2; x += LGK ? 11 : 5.5) if (free(x - 0.5, x + 0.5, zS + 1.6, zS + 2.4) || true) tree(x, zS - 2.0, RC.trees, 0.8);
-  for (let z = zN + 3; z < zS - 2; z += LGK ? 12 : 6) { if (z < 6 || z > 13) { tree(xW + 2.0, z, RC.trees, 0.8); tree(xE - 2.0, z, RC.trees, 0.8); } }
+  const LGW = H.lgWalk && kind === 'lagos';
+  for (let x = xW + 3; x < xE - 2; x += LGW ? 7 : LGK ? 11 : 5.5) if (free(x - 0.5, x + 0.5, zS + 1.6, zS + 2.4) || true) tree(x, zS - 2.0, RC.trees, 0.8);
+  for (let z = zN + 3; z < zS - 2; z += LGW ? 7 : LGK ? 12 : 6) { if (z < 6 || z > 13) { tree(xW + 2.0, z, RC.trees, 0.8); tree(xE - 2.0, z, RC.trees, 0.8); } }
   for (let x = xW + 5.5; x < xE - 2; x += 8) lamp(x, zN + 2.0);
   if (H.lgWalk && kind === 'lagos') { // preview Lagos: street life on the outer pavements: umbrella stalls, a kiosk, goods on tables
     const UMB = [['#E9423A', '#F4EFE6'], ['#F2C230', '#2E8B3A'], ['#2F6FC4', '#F4EFE6'], ['#2E8B3A', '#F2C230'], ['#E9785F', '#F4EFE6']];
@@ -755,6 +757,17 @@ export function buildCity(kind, cg, H, box) {
     for (let x = xW + 4; x < xE - 3; x += 7) tryAt(x + R() * 2, zS + 3.4, Math.PI, (R() < 0.2 ? kiosk : stall));
     for (let z = zN + 5; z < zS - 3; z += 8) { tryAt(xW - 3.4, z + R() * 2, Math.PI / 2, stall); tryAt(xE + 3.4, z + R() * 2, -Math.PI / 2, R() < 0.3 ? kiosk : stall); }
     for (let x = xW + 7; x < xE - 3; x += 9) tryAt(x + R() * 2, zN - 3.4, 0, stall);
+  }
+  if (LGW) { // preview Lagos: black street lamps with warm globes along every pavement, and flowering bougainvillea bushes on the block edges
+    for (let z = zN + 6; z < zS - 2; z += 8) { lamp(xW + 2.0, z + 3.5, '#1E1E20'); lamp(xE - 2.0, z + 3.5, '#1E1E20'); }
+    for (let x = xW + 9; x < xE - 2; x += 8) lamp(x, zS - 2.0, '#1E1E20');
+    for (let x = -40; x < 46; x += 9) for (const zc of [zN - 2.0, zS + 2.0]) if (x < xW - 3 || x > xE + 3 || zc > zS) lamp(x, zc, '#1E1E20');
+    const bush = (x, z, s) => { const g = grp(x, z, R() * 6, cg); g.position.y = GY; const pinks = ['#E3358C', '#F05AA6', '#D9287A', '#F27CB8'];
+      for (let k = 0; k < 5; k++) { const a = k * 1.3, r = k ? 0.42 * s : 0; put(sph((0.5 + R() * 0.15) * s, k % 2 ? '#3E8A3E' : '#4C9A46', { r: 0.9 }), Math.cos(a) * r, (0.45 + R() * 0.2) * s, Math.sin(a) * r, g); }
+      for (let k = 0; k < 9; k++) { const a = R() * 6.28, r = (0.3 + R() * 0.45) * s; put(sph((0.16 + R() * 0.1) * s, pick(pinks), { r: 0.8 }), Math.cos(a) * r, (0.55 + R() * 0.5) * s, Math.sin(a) * r, g); } };
+    let nb = 0; const bAt = (x, z, s) => { const h = 0.9 * s; if (nb > 70 || !free(x - h, x + h, z - h, z + h)) return; bush(x, z, s); nb++; };
+    for (let x = -42; x < 48; x += 3.1) for (const z of [zN - 3.1, zS + 3.1]) bAt(x + R() * 0.8, z + (R() - 0.5) * 0.5, 0.8 + R() * 0.4);
+    for (let z = -42; z < 48; z += 3.1) for (const x of [xW - 3.1, xE + 3.1]) bAt(x + (R() - 0.5) * 0.5, z + R() * 0.8, 0.8 + R() * 0.4);
   }
 
   if (H.lively && kind === 'london') { // greenery in every gap between buildings + boats on the river

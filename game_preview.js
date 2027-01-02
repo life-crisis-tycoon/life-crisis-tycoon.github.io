@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildCity, moveCity } from './city.js?v=lg1'; /* bump to refresh the cached city file */
+import { buildCity, moveCity } from './city.js?v=lg2'; /* bump to refresh the cached city file */
 import { makeAudio } from './audio.js';
 import { CASE_TXT, CASES } from './cases.js';
 import { batchNode } from './batch.js';
@@ -320,8 +320,10 @@ function closePR() { if (PR_BASE == null) PR_BASE = renderer.getPixelRatio(); co
   if (want != null && Math.abs(renderer.getPixelRatio() - want) > 0.01) { renderer.setPixelRatio(want); renderer.setSize(innerWidth, innerHeight, false); } }
 function fitSun() { // close up the shadow map covers just what you see, so shadows stay crisp; further out it covers the whole HQ as before
   const sc = sun.shadow.camera, close = view.half < 9;
-  if (close) { const r = Math.ceil(view.half * 1.9 + 3), qx = Math.round(view.tx), qz = Math.round(view.tz); Object.assign(sc, { left: -r, right: r, top: r, bottom: -r }); sun.target.position.set(qx, 0, qz); sun.position.set(qx + 17, 24, qz + 8); } // snapped to whole metres so shadows don't shimmer while panning
-  else { Object.assign(sc, { left: -20, right: 22, top: 20, bottom: -20 }); sun.target.position.set(-1, 0, 2); sun.position.set(16, 24, 10); }
+  const lg = cityScene === 'lagos'; // Lagos: a lower golden-hour sun, longer shadows, and the shadow map reaches the surrounding buildings
+  if (close) { const r = Math.ceil(view.half * 1.9 + 3), qx = Math.round(view.tx), qz = Math.round(view.tz); Object.assign(sc, { left: -r, right: r, top: r, bottom: -r }); sun.target.position.set(qx, 0, qz); sun.position.set(qx + (lg ? 22 : 17), lg ? 17 : 24, qz + (lg ? 12 : 8)); }
+  else if (lg) { Object.assign(sc, { left: -34, right: 36, top: 34, bottom: -34, far: 110 }); sun.target.position.set(-1, 0, 2); sun.position.set(25, 19, 15); } // snapped to whole metres so shadows don't shimmer while panning
+  else { Object.assign(sc, { left: -20, right: 22, top: 20, bottom: -20, far: 80 }); sun.target.position.set(-1, 0, 2); sun.position.set(16, 24, 10); }
   sc.updateProjectionMatrix(); sun.target.updateMatrixWorld();
 }
 // ---- test (preview only): London as a painted panorama on a ring around the plot. The ring leans back by the camera's tilt so its far side
@@ -1207,7 +1209,7 @@ const CITY_GRADE = {
   saopaulo: { sky: '#B3D2F0', light: { hemi: ['#FFFFFF', '#A89C8A', 0.86], sun: ['#FFF2DC', 3.0], fill: ['#E2ECFF', 0.35] }, filter: 'saturate(1.22) contrast(1.05) brightness(1.03)' },
   mexico: { sky: '#C2C6F5', light: { hemi: ['#FFF8EE', '#A8957C', 0.86], sun: ['#FFE9C6', 3.2], fill: ['#E8EEFF', 0.32] }, filter: 'saturate(1.25) contrast(1.05) brightness(1.03)' },
   seoul: { sky: '#B6D3F7', light: { hemi: ['#F7FAFF', '#A6A196', 0.86], sun: ['#FFF4E4', 2.9], fill: ['#E2EAFF', 0.38] }, filter: 'saturate(1.22) contrast(1.05) brightness(1.04)' },
-  lagos: { sky: '#A9D6F2', light: { hemi: ['#FFF6E8', '#B09A7C', 0.84], sun: ['#FFE2B4', 3.3], fill: ['#E6F0FF', 0.3] }, filter: 'saturate(1.08) contrast(1.05) brightness(1.02)' },
+  lagos: { sky: '#EBD3AE', light: { hemi: ['#FFF0DA', '#B8936A', 0.8], sun: ['#FFC784', 3.7], fill: ['#FFE6C8', 0.3] }, filter: 'saturate(1.22) contrast(1.07) brightness(1.03) sepia(0.06)' }, // golden hour, warm and saturated like the Lagos reference
   mumbai: { sky: '#B0D8F0', light: { hemi: ['#FFF6EA', '#B09C80', 0.84], sun: ['#FFE6C0', 3.2], fill: ['#E6F0FF', 0.3] }, filter: 'saturate(1.24) contrast(1.05) brightness(1.03)' },
   cairo: { sky: '#BCDDF2', light: { hemi: ['#FFF4E2', '#BC9C70', 0.84], sun: ['#FFE2B4', 3.3], fill: ['#FFEEDA', 0.3] }, filter: 'saturate(1.2) contrast(1.05) brightness(1.03)' },
 };
