@@ -697,7 +697,17 @@ const annexRent = () => (S && S.mode === 'career' ? plotOf().lots.reduce((a, _, 
 function setRent() { RENT = Math.round(CITIES[S.city || 'london'].rent * BILL_K * (S.perkRent ? 1 - RENT_PERK : 1) / 50) * 50 + annexRent(); } // 3 stars in the previous city: 10% off the main rent here
 const lotOpen = (i) => i < 2 || lotSt(i - 1) === 'owned'; // the big extra lots open one after another
 const ownedLots = (c) => plotOf(c).lots.map((_, i) => !!(S && (!c || S.city === c) && lotSt(i) === 'owned'));
-function inFloorC(c, own, x, z) { const P = plotOf(c); if ((P.holes || []).some((h) => inR(h, x, z))) return false; if (P.main.some((r) => inR(r, x, z))) return true; return P.lots.some((L, i) => own[i] && inR(L, x, z)); }
+// a corner of the land that the bought plots close in on every side (Lagos after its expansions) becomes floor too, instead of an empty walled courtyard nobody can reach
+const ENCL = {};
+function enclosedOf(c, own) { const P = plotOf(c), k = (c || (S && S.city) || 'london') + '|' + own.join(''); if (ENCL[k]) return ENCL[k];
+  const rs = P.main.concat(P.lots.filter((_, i) => own[i])), x0 = Math.min(...rs.map((r) => r[0])), x1 = Math.max(...rs.map((r) => r[1])), z0 = Math.min(...rs.map((r) => r[2])), z1 = Math.max(...rs.map((r) => r[3]));
+  const W = Math.round(x1 - x0), H = Math.round(z1 - z0), fl = new Uint8Array(W * H), out = new Uint8Array(W * H), st = [];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const x = x0 + i + 0.5, z = z0 + j + 0.5; fl[j * W + i] = rs.some((r) => inR(r, x, z)) || (P.holes || []).some((h) => inR(h, x, z)) ? 1 : 0; if (!fl[j * W + i] && (i === 0 || j === 0 || i === W - 1 || j === H - 1)) { out[j * W + i] = 1; st.push(j * W + i); } }
+  while (st.length) { const q = st.pop(), i = q % W, j = (q - i) / W; for (const [a, b] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) { if (a < 0 || b < 0 || a >= W || b >= H) continue; const n = b * W + a; if (!fl[n] && !out[n]) { out[n] = 1; st.push(n); } } }
+  const en = new Uint8Array(W * H); let any = false; for (let n = 0; n < W * H; n++) if (!fl[n] && !out[n]) { en[n] = 1; any = true; }
+  return (ENCL[k] = any ? { x0, z0, W, H, en } : null); }
+function inFloorC(c, own, x, z) { const P = plotOf(c); if ((P.holes || []).some((h) => inR(h, x, z))) return false; if (P.main.some((r) => inR(r, x, z))) return true; if (P.lots.some((L, i) => own[i] && inR(L, x, z))) return true;
+  const E = enclosedOf(c, own); if (!E) return false; const i = Math.floor(x - E.x0), j = Math.floor(z - E.z0); return i >= 0 && j >= 0 && i < E.W && j < E.H && !!E.en[j * E.W + i]; }
 function inFloor(x, z) { return inFloorC(null, ownedLots(), x, z); }
 function plotBox(c) { const P = plotOf(c), rs = P.main.concat(P.lots); return [Math.min(...rs.map((r) => r[0])), Math.max(...rs.map((r) => r[1])), Math.min(...rs.map((r) => r[2])), Math.max(...rs.map((r) => r[3]))]; }
 function plazaX(c) { const b = plotBox(c); return [b[0] - 1.6, b[1] + 1.2]; }
@@ -1172,6 +1182,8 @@ function buildShell(c) {
   if (world.shellG) scene.remove(world.shellG); const g = new THREE.Group(); scene.add(g); world.shellG = g; world.cutWalls = [];
   const own = ownedLots(c), P = plotOf(c), rs = P.main.concat(P.lots.filter((_, i) => own[i]));
   for (const r of rs) { put(rbox(r[1] - r[0] + 0.3, 0.62, r[3] - r[2] + 0.3, '#E9E1D3', 0.06), (r[0] + r[1]) / 2, -0.25, (r[2] + r[3]) / 2, g); floorPlane(r[0], r[1], r[2], r[3], sandMat(r[1] - r[0], r[3] - r[2]), 0.08, g); }
+  { const E = enclosedOf(c, own); if (E) { let a = E.W, b = -1, cc = E.H, d = -1; for (let j = 0; j < E.H; j++) for (let i = 0; i < E.W; i++) if (E.en[j * E.W + i]) { a = Math.min(a, i); b = Math.max(b, i); cc = Math.min(cc, j); d = Math.max(d, j); }
+    const r = [E.x0 + a, E.x0 + b + 1, E.z0 + cc, E.z0 + d + 1]; put(rbox(r[1] - r[0] + 0.3, 0.62, r[3] - r[2] + 0.3, '#E9E1D3', 0.06), (r[0] + r[1]) / 2, -0.25, (r[2] + r[3]) / 2, g); floorPlane(r[0], r[1], r[2], r[3], sandMat(r[1] - r[0], r[3] - r[2]), 0.08, g); } } // the enclosed corner is floor too
   floorPlane(LOB, 6.5, LOB, 6.5, floorMat(FLOOR_KIND.lobby, 6.5 - LOB, 6.5 - LOB), 0.1, g); // terrazzo lobby (art kit, sheet C #9)
   const [pa, pb] = plazaX(c), pl = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.5, 6), mat('#FFFFFF', { r: 0.9, map: c === 'lagos' ? lagosPlazaTex([Math.round((pb - pa) / 2.4), 2.5]) : tileTex('#E4E7EB', '#DADFE4', [Math.round((pb - pa) / 2), 3]), mapK: 'p' + c })); pl.position.set((pa + pb) / 2, -0.17, 9.6); pl.receiveShadow = true; g.add(pl);
   if (c === 'lagos') { const bc = mat('#8C8276', { r: 0.9 }); for (const z of [6.66, 12.54]) { const b = new THREE.Mesh(new THREE.BoxGeometry(pb - pa, 0.52, 0.12), bc); b.position.set((pa + pb) / 2, -0.16, z); g.add(b); } for (const x of [pa + 0.06, pb - 0.06]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 6), bc); b.position.set(x, -0.16, 9.6); g.add(b); } } // preview Lagos: the forecourt is paved like the street, framed by a stone band
