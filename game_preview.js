@@ -5701,7 +5701,7 @@ function poachCheck() {
 }
 
 // ---------------- equipment, decor, kudos ----------------
-const DECOR = { sofa: { cost: 500, e: '🛋️', calm: 0.95, vibe: 0.001, seats: 2 }, radiator: { cost: 400, e: '🔥', calm: 1, vibe: 0, temp: 1 }, aircon: { cost: 600, e: '❄️', calm: 1, vibe: 0, temp: -1 }, plant: { cost: 150, e: '🪴', calm: 0.94, vibe: 0.0015 }, neon: { cost: 300, e: '💡', calm: 0.96, vibe: 0.002 }, vending: { cost: 600, e: '🥤', calm: 0.9, vibe: 0 }, bench2: { cost: 250, e: '🪑', calm: 0.97, vibe: 0, seats: 2, len: 1.2 }, bench3: { cost: 350, e: '🪑', calm: 0.96, vibe: 0, seats: 3, len: 1.75 }, gold: { kd: 10, e: '🌟', calm: 0.92, vibe: 0.005 }, doormat: { cost: 300, e: '🟫', calm: 1, vibe: 0, flat: true } };
+const DECOR = { sofa: { cost: 500, e: '🛋️', calm: 0.95, vibe: 0.001, seats: 2 }, radiator: { cost: 400, e: '🔥', calm: 1, vibe: 0, temp: 1 }, aircon: { cost: 600, e: '❄️', calm: 1, vibe: 0, temp: -1 }, plant: { cost: 150, e: '🪴', calm: 0.94, vibe: 0.0015 }, neon: { cost: 300, e: '💡', calm: 0.96, vibe: 0.002 }, vending: { cost: 600, e: '🥤', calm: 0.9, vibe: 0 }, bench2: { cost: 250, e: '🪑', calm: 0.97, vibe: 0, seats: 2, len: 1.2 }, bench3: { cost: 350, e: '🪑', calm: 0.96, vibe: 0, seats: 3, len: 1.75 }, lounge: { cost: 900, e: '🛋️', calm: 0.93, vibe: 0.0025, seats: 4 }, gold: { kd: 10, e: '🌟', calm: 0.92, vibe: 0.005 }, doormat: { cost: 300, e: '🟫', calm: 1, vibe: 0, flat: true } };
 function profile() { try { return JSON.parse(localStorage.getItem('ahq_profile')) || { kudos: 0 }; } catch (e) { return { kudos: 0 }; } }
 function kudos() { return profile().kudos || 0; }
 function addKudos(n) { if (S.mode !== 'career') return; const p = profile(); p.kudos = (p.kudos || 0) + n; try { localStorage.setItem('ahq_profile', JSON.stringify(p)); } catch (e) {} toast(t('kd.got', { n }), 1800); }
@@ -5726,13 +5726,18 @@ function decorMesh(k) {
     put(rbox(0.6, 0.2, 0.06, DK, 0.03), -0.1, 0.3, 0.38, g); put(rbox(0.54, 0.12, 0.02, '#4A505A', 0.02), -0.1, 0.31, 0.415, g); } // pick-up flap
   if (k === 'sofa') { put(rbox(2.0, 0.42, 0.85, '#FF8FAB', 0.15), 0, 0.3, 0, g); put(rbox(2.0, 0.62, 0.26, '#FF8FAB', 0.12), 0, 0.62, -0.32, g); for (const sx of [-1.0, 1.0]) put(rbox(0.24, 0.55, 0.85, '#F07C9A', 0.1), sx, 0.42, 0, g); glbSwap(g, 'sofa', { len: 2.2, h: 0.8 }); }
   if (k === 'bench2' || k === 'bench3') benchMesh(g, DECOR[k].len);
+  if (k === 'lounge') { // waiting lounge (Meshy set: curved cream, olive and lilac sofa, round wooden table, two planters); primitives until it loads
+    for (let i = 0; i < 4; i++) { const a = -0.6 + i * 0.4; put(rbox(0.7, 0.42, 0.62, '#F1E6D2', 0.12), Math.sin(a) * 1.0, 0.25, -Math.cos(a) * 0.55 + 0.1, g).rotation.y = -a; }
+    put(cyl(0.42, 0.42, 0.4, '#C98E4B'), 0, 0.2, 0.42, g); for (const sx of [-1.35, 1.35]) { put(cyl(0.22, 0.18, 0.5, '#C49A5A'), sx, 0.25, -0.35, g); put(sph(0.38, '#4E9E58'), sx, 0.8, -0.35, g); }
+    glbSwap(g, 'lounge_set', { len: 3.0 }); }
   if (false) { put(rbox(0.8, 0.5, 0.9, '#3B4A6B', 0.15), 0, 0.35, 0, g); put(rbox(0.8, 0.9, 0.25, '#3B4A6B', 0.12), 0, 0.85, -0.35, g); put(rbox(0.3, 0.15, 0.6, '#B57BE8', 0.06), 0.45, 0.65, 0, g); }
   g.traverse((m) => { if (m.isMesh) { m.castShadow = true; } });
   return g;
 }
 // a built sofa is real waiting seating: two seats join the waiting spots (seat height is found by settle)
 const SEAT_X = { 2: [-0.3, 0.3], 3: [-0.56, 0, 0.56] };
-const SOFA_SEATS = (d) => (d.k === 'sofa' ? [-0.5, 0.5] : SEAT_X[DECOR[d.k].seats]).map((lx) => ({ x: d.x + lx * Math.cos(d.r || 0) + 0.12 * Math.sin(d.r || 0), z: d.z - lx * Math.sin(d.r || 0) + 0.12 * Math.cos(d.r || 0), rot: d.r || 0, sit: true, y: d.k === 'sofa' ? 0.02 : 0.0, busy: null, dec: d.id, bench: d.k !== 'sofa' }));
+const LOUNGE_SEATS = [[-0.95, -0.05, 0.45], [-0.35, -0.38, 0.12], [0.35, -0.38, -0.12], [0.95, -0.05, -0.45]]; // waiting lounge: four places along the curved sofa, facing the coffee table [x, z, turn]
+const SOFA_SEATS = (d) => d.k === 'lounge' ? LOUNGE_SEATS.map(([lx, lz, tr]) => { const r = d.r || 0; return { x: d.x + lx * Math.cos(r) + lz * Math.sin(r), z: d.z - lx * Math.sin(r) + lz * Math.cos(r), rot: r + tr, sit: true, y: 0.02, busy: null, dec: d.id }; }) : (d.k === 'sofa' ? [-0.5, 0.5] : SEAT_X[DECOR[d.k].seats]).map((lx) => ({ x: d.x + lx * Math.cos(d.r || 0) + 0.12 * Math.sin(d.r || 0), z: d.z - lx * Math.sin(d.r || 0) + 0.12 * Math.cos(d.r || 0), rot: d.r || 0, sit: true, y: d.k === 'sofa' ? 0.02 : 0.0, busy: null, dec: d.id, bench: d.k !== 'sofa' }));
 function syncDecorSeats() {
   const want = new Map((S.decor || []).filter((d) => DECOR[d.k] && DECOR[d.k].seats).map((d) => [d.id, d]));
   for (let i = WAIT_SPOTS.length - 1; i >= 0; i--) { const w = WAIT_SPOTS[i]; if (w.dec == null) continue; const d = want.get(w.dec); if (!d || Math.hypot(w.x - d.x, w.z - d.z) > 0.8) { if (w.busy && w.busy.spot === w) w.busy.spot = null; WAIT_SPOTS.splice(i, 1); } }
@@ -5790,7 +5795,7 @@ function benchMesh(g, len) { // a simple slatted wooden bench on two dark metal 
   for (let i = 0; i < 2; i++) put(rbox(len, 0.1, 0.04, '#B98552', 0.02), 0, 0.68 + i * 0.16, -0.27, g).rotation.x = -0.12;
   for (const sx of [-1, 1]) { const x = sx * (len / 2 - 0.1); put(rbox(0.05, 0.45, 0.42, '#3A3F47', 0.015), x, 0.22, 0, g); put(rbox(0.05, 0.5, 0.05, '#3A3F47', 0.015), x, 0.7, -0.27, g); put(rbox(0.06, 0.05, 0.44, '#3A3F47', 0.015), x, 0.62, -0.02, g); }
 }
-const DECOR_HALF = (k) => (k === 'sofa' ? [1.15, 0.5] : k === 'doormat' ? [0.7, 0.45] : DECOR[k] && DECOR[k].len ? [DECOR[k].len / 2, 0.3] : [0.3, 0.3]);
+const DECOR_HALF = (k) => (k === 'sofa' ? [1.15, 0.5] : k === 'lounge' ? [1.5, 0.85] : k === 'doormat' ? [0.7, 0.45] : DECOR[k] && DECOR[k].len ? [DECOR[k].len / 2, 0.3] : [0.3, 0.3]);
 let decorWhy = null; const why = (k) => { decorWhy = k; return false; }; // why a spot is refused, shown under the item while it is dragged
 function decorValid(x, z, id, k = placingD ? placingD.k : 'plant', r = placingD ? placingD.mesh.rotation.y : 0) { // the whole footprint, rotated, must be clear
   const [hx, hz] = DECOR_HALF(k), c = Math.cos(r), sn = Math.sin(r), pts = [[0, 0]];
