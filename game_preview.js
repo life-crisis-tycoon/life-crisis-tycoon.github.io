@@ -474,13 +474,9 @@ const cobbleTex = () => canvasTex(256, 256, (g) => { // warm cobbles like the re
     g.fillStyle = cols[Math.floor(rr() * cols.length)]; g.beginPath(); g.roundRect(x, y, w - 3, 22.6, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.roundRect(x + 3, y + 2, w - 10, 6, 3); g.fill(); }
 }, [26, 26]);
-const lagosPlazaTex = (rep) => canvasTex(256, 256, (g) => { // preview Lagos forecourt: warm herringbone pavers with a few terracotta ones
-  let sd = 5; const rr = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
-  g.fillStyle = '#CDB896'; g.fillRect(0, 0, 256, 256);
-  const cols = ['#E8D8BC', '#E4D3B6', '#EADCC2', '#E1CFB0'];
-  for (let y = -64; y < 320; y += 32) for (let x = -64; x < 320; x += 32) { const c = cols[Math.floor(rr() * cols.length)];
-    g.fillStyle = c; g.beginPath(); if (((x + y) / 32) % 2 === 0) g.roundRect(x + 1.5, y + 1.5, 61, 29, 3); else g.roundRect(x + 1.5, y + 1.5, 29, 61, 3); g.fill(); }
-  g.fillStyle = 'rgba(255,255,255,0.10)'; for (let k = 0; k < 400; k++) g.fillRect(rr() * 256, rr() * 256, 2, 2);
+const lagosPlazaTex = (rep) => canvasTex(256, 256, (g) => { // preview Lagos forecourt: smooth light stone slabs, joints barely visible
+  g.fillStyle = '#E2D4BC'; g.fillRect(0, 0, 256, 256);
+  for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.fillStyle = ['#EEE4D3', '#ECE1CF', '#F0E7D7', '#EBE0CD'][y * 2 + x]; g.beginPath(); g.roundRect(x * 128 + 1, y * 128 + 1, 126, 126, 2); g.fill(); }
 }, rep);
 const tileTex = (a, b, rep) => canvasTex(64, 64, (g) => { g.fillStyle = a; g.fillRect(0, 0, 64, 64); g.fillStyle = b; g.fillRect(0, 0, 32, 32); g.fillRect(32, 32, 32, 32); }, rep);
 
