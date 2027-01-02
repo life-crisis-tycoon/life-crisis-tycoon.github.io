@@ -608,7 +608,11 @@ export function buildCity(kind, cg, H, box) {
   // preview Lagos, after its reference painting: Meshy apartment buildings at their real size, low ones by the plot, taller ones behind
   const LGM = { res_white: [0.9, 13, 0.82], res_yellow: [0.9, 10, 0.82], res_blue: [0.84, 15, 0.76], house_cream: [1.04, 6.5, 1.26], glass_office: [0.66, 22, 0.64], res_terrace: [0.98, 10.5, 0.88] }; // [width/height, height, depth/height]
   const LGMIX = [['house_cream', 'house_cream', 'res_yellow', 'res_terrace'], ['res_yellow', 'res_terrace', 'res_white', 'res_blue', 'house_cream'], ['res_white', 'res_blue', 'glass_office', 'res_blue', 'res_white']];
-  function lgPick(row) { const k = pick(LGMIX[Math.min(row, 2)]), hh = LGM[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg_' + k, h: hh, w: LGM[k][0] * hh + 0.4, d: LGM[k][2] * hh }; }
+  let lgPick = function (row) { const k = pick(LGMIX[Math.min(row, 2)]), hh = LGM[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg_' + k, h: hh, w: LGM[k][0] * hh + 0.4, d: LGM[k][2] * hh }; }
+  // preview Lagos (lgWalk): four new clean buildings made from the reference picture (teal tower, cream tower, terracotta block, villa with rooftop pergola)
+  const LGM2 = { blue: [0.513, 14, 0.504], cream: [0.558, 12.5, 0.518], orange: [0.648, 10, 0.519], house: [0.696, 6.6, 0.5] };
+  const LGMIX2 = [['house', 'house', 'orange'], ['orange', 'cream', 'house', 'blue'], ['blue', 'cream', 'orange', 'blue']];
+  if (H.lgWalk && kind === 'lagos') lgPick = (row) => { const k = pick(LGMIX2[Math.min(row, 2)]), hh = LGM2[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg2_' + k, h: hh, w: LGM2[k][0] * hh + 0.4, d: LGM2[k][2] * hh }; };
   const KITS = { house_pastel: [0.42, 9, 0.48], house_brick: [0.72, 7.5, 0.56], shop_corner: [0.76, 6.5, 0.64], cafe_bakery: [0.70, 7, 0.56], townhouse_tall: [0.60, 11, 0.44], flats_block: [0.64, 14, 0.68] }; // [width/height, height, depth/height]
   const TINTS = ['#FFB7C5', '#B9EBD3', '#FFE79A', '#B9D3FF', '#E2C2FF', '#FFC9A3', '#FFFFFF'];
   Object.assign(KITS, { terrace_red: [0.58, 9, 0.66], georgian_cream: [0.65, 12, 0.53], mews_pastel: [0.98, 6, 0.64], pub_corner: [0.82, 8.5, 0.81], mansion_block: [1.0, 15, 0.62], shop_row: [1.07, 7.5, 0.6] }); // preview London: six more Meshy buildings
@@ -730,12 +734,12 @@ export function buildCity(kind, cg, H, box) {
   if (DENSE) { band(-74, 76, zN - 2.2, 0, 'z-'); band(-74, 76, zS + 2.2, 0, 'z+'); band(xW - 2.2, 0, zN - 2, zS + 2, 'x-'); band(xE + 2.2, 0, zN - 2, zS + 2, 'x+'); denseFlush(); }
   else { band(-44, 50, zN - 2.2, 0, 'z-'); band(-44, 50, zS + 2.2, 0, 'z+'); band(xW - 2.2, 0, zN - 2, zS + 2, 'x-'); band(xE + 2.2, 0, zN - 2, zS + 2, 'x+'); }
   if (LGK) { // preview Lagos: fill the empty paved blocks behind the bands with the same buildings at their real size, taller further from the plot, now and then a garden
-    const pcx = (x0 + x1) / 2, pcz = (z0 + z1) / 2, mk = (k) => { const hh = LGM[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg_' + k, h: hh, w: LGM[k][0] * hh + 0.4, d: LGM[k][2] * hh }; };
+    const L2 = H.lgWalk && kind === 'lagos', pcx = (x0 + x1) / 2, pcz = (z0 + z1) / 2, mk = (k) => { if (L2) { const hh = LGM2[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg2_' + k, h: hh, w: LGM2[k][0] * hh + 0.4, d: LGM2[k][2] * hh }; } const hh = LGM[k][1] * (0.94 + R() * 0.12); return { k, n: 'lg_' + k, h: hh, w: LGM[k][0] * hh + 0.4, d: LGM[k][2] * hh }; };
     for (let z = zN + 3; z < 47; z += 2) for (let x = -46; x < 49; x += 2) { const far = Math.hypot(x - pcx, z - pcz);
-      const ks = far > 34 ? ['res_blue', 'res_white', 'glass_office', 'res_terrace', 'house_cream'] : ['res_yellow', 'res_terrace', 'house_cream'], st = Math.floor(R() * ks.length);
+      const ks = L2 ? (far > 34 ? ['blue', 'cream', 'orange', 'blue', 'cream'] : ['house', 'orange', 'house']) : far > 34 ? ['res_blue', 'res_white', 'glass_office', 'res_terrace', 'house_cream'] : ['res_yellow', 'res_terrace', 'house_cream'], st = Math.floor(R() * ks.length);
       for (let q = 0; q < ks.length; q++) { const kt = mk(ks[(st + q) % ks.length]), rot = [0, Math.PI / 2, Math.PI, -Math.PI / 2][Math.floor(R() * 4)], sw = Math.abs(Math.sin(rot)) > 0.5, hx = (sw ? kt.d : kt.w) / 2 + 0.4, hz = (sw ? kt.w : kt.d) / 2 + 0.4;
         if (z - hz < zN + 2.4 || x + hx > 49 || x - hx < -47 || z + hz > 48 || !free(x - hx, x + hx, z - hz, z + hz)) continue;
-        if (R() < 0.14) { strip(x - hx + 0.4, x + hx - 0.4, z - hz + 0.4, z + hz - 0.4, '#7CC653', GY + 0.04); tree(x - hx * 0.4, z, 'flame', 1); tree(x + hx * 0.45, z + (R() - 0.5) * hz, 'palm', 0.9); }
+        if (R() < (L2 ? 0.3 : 0.14)) { strip(x - hx + 0.4, x + hx - 0.4, z - hz + 0.4, z + hz - 0.4, L2 ? '#5FAE3A' : '#7CC653', GY + 0.04); tree(x - hx * 0.4, z, 'flame', 1); tree(x + hx * 0.45, z + (R() - 0.5) * hz, 'palm', 0.9); }
         else kitModel(x, z, kt, rot);
         reserve(x - hx, x + hx, z - hz, z + hz); break; } } }
   // street trees & lamps along the inner sidewalks
